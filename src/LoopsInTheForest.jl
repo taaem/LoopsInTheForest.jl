@@ -10,6 +10,7 @@ using StatsBase: mad, median
 using Reexport
 using DynamicPPL
 using Distributions
+using Roots
 
 @reexport using SciMLBase
 
@@ -39,5 +40,8 @@ export HCDContaminants, LymanBiasParameters, MetalContaminants, flux𝐏, flux�
 include("LymanForestModels.jl")
 export LymanDataModel, default_prior, model_1D𝐏, model_flux𝐏, model_lin𝐏, prior_bias,
     prior_hcds, prior_metals
+
+# Lyman-α constraints from WDM bounds
+include("LymanWDMConstraints.jl")
 
 end # module LoopsInTheForest

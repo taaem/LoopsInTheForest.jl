@@ -30,9 +30,6 @@ LymanBiasParameters(; α_β = 1.0, γ_β = 0.0, α_F = 1.0, γ_F = 0.0, α_ct = 
     PowerLawEvolution(α_ct, γ_ct),
 )
 
-LymanBiasParameters(u::AbstractVector) =
-    LymanBiasParameters(; α_β = u[1], γ_β = u[2], α_F = u[3], γ_F = u[4], α_ct = u[5], γ_ct = u[6])
-
 function Base.show(io::IO, params::LymanBiasParameters)
     println(io, "LymanBiasParameters")
     println(io, "  β: ", params.β)
@@ -77,8 +74,6 @@ MetalContaminants(;
         r_SiII_SiIII, k_SiIII, k_SiII, k_SiII_SiII
     )...
 )
-
-MetalContaminants(u::AbstractVector) = MetalContaminants(u[1], u[2], u[3], u[4], u[5], u[6], u[7], u[8])
 
 function Base.show(io::IO, params::MetalContaminants)
     println(io, "MetalContaminants:")
@@ -165,7 +160,6 @@ struct HCDContaminants{T <: Real} <: ModelParameters
 end
 
 HCDContaminants(; LLS = 0.0, subDLA = 0.0, smallDLA = 0.0, largeDLA = 0.0) = HCDContaminants(promote(LLS, subDLA, smallDLA, largeDLA)...)
-HCDContaminants(u::AbstractVector) = HCDContaminants(u[1], u[2], u[3], u[4])
 
 Base.values(h::HCDContaminants) = (h.LLS, h.subDLA, h.smallDLA, h.largeDLA)
 

@@ -205,6 +205,12 @@ function MvNormalFast(μ::AbstractVector{<:Real}, Σ::AbstractMatrix{<:Real})
     return MvNormal{R, typeof(Σ), typeof(μ)}(μ, Σ)
 end
 
+"""
+    latex(s::Symbol)
+
+Return LaTeX representation of a symbol `s`. Uses `Val` dispatch for specific symbols. If no specific implementation exists, throws an error.
+New symbols can be added by defining `latex(::Val{:symbol_name}) = L"latex_code"`.
+"""
 latex(s::Symbol) = latex(Val(s))
 latex(::Val{S}) where {S} = error("latex not implemented for :$S")
 

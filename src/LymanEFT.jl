@@ -1,3 +1,8 @@
+"""
+    PowerLawEvolution(α, γ; zₚ = Z_PIVOT)
+
+Struct to represent a power-law evolution of a parameter with redshift.
+"""
 struct PowerLawEvolution{T <: Real, P <: Real}
     α::T
     γ::T
@@ -9,12 +14,20 @@ function PowerLawEvolution(α, γ; zₚ = Z_PIVOT)
     return PowerLawEvolution(convert(T, α), convert(T, γ), zₚ)
 end
 
+Base.show(io::IO, p::PowerLawEvolution{T}) where {T} = print(io, "PowerLawEvolution{", T, "}(α = ", p.α, ", γ = ", p.γ, "; zₚ = ", p.zₚ, ")")
+
+"""
+    (p::PowerLawEvolution)(z)
+
+Evaluate the power-law evolution at redshift `z`.
+"""
 (p::PowerLawEvolution)(z) = p.α * ((1 + z) / (1 + p.zₚ))^p.γ
 
-function Base.show(io::IO, p::PowerLawEvolution{T}) where {T}
-    return print(io, "PowerLawEvolution{", T, "}(α = ", p.α, ", γ = ", p.γ, "; zₚ = ", p.zₚ, ")")
-end
+"""
+    LymanBiasParameters(; α_β = 1.0, γ_β = 0.0, α_F = 1.0, γ_F = 0.0, α_ct = 0.0, γ_ct = 0.0)
 
+Struct to hold the bias parameters for the Lyman-α forest model.
+"""
 struct LymanBiasParameters{B <: PowerLawEvolution, A <: PowerLawEvolution, C <: PowerLawEvolution} <: ModelParameters
     # velocity gradient bias
     β::B
@@ -24,40 +37,13 @@ struct LymanBiasParameters{B <: PowerLawEvolution, A <: PowerLawEvolution, C <: 
     ct::C
 end
 
-LymanBiasParameters(; α_β = 1.0, γ_β = 0.0, α_F = 1.0, γ_F = 0.0, α_ct = 0.0, γ_ct = 0.0) = LymanBiasParameters(
-    PowerLawEvolution(α_β, γ_β),
-    PowerLawEvolution(α_F, γ_F),
-    PowerLawEvolution(α_ct, γ_ct),
-)
-
-function Base.show(io::IO, params::LymanBiasParameters)
-    println(io, "LymanBiasParameters")
-    println(io, "  β: ", params.β)
-    println(io, "  F: ", params.F)
-    return print(io, "  ct: ", params.ct)
-end
+LymanBiasParameters(; α_β = 1.0, γ_β = 0.0, α_F = 1.0, γ_F = 0.0, α_ct = 0.0, γ_ct = 0.0) = LymanBiasParameters(PowerLawEvolution(α_β, γ_β), PowerLawEvolution(α_F, γ_F), PowerLawEvolution(α_ct, γ_ct))
+Base.show(io::IO, params::LymanBiasParameters) = print(io, "LymanBiasParameters(β = ", params.β, ", F = ", params.F, ", ct = ", params.ct, ")")
 
 """
-    LymanContaminants
+    MetalContaminants(; f_SiIII = 0.0, f_SiII = 0.0, f_SiII_SiII = 0.0, r_SiIIa = 0.0, r_SiII_SiIII = 0.0, k_SiIII = 0.0, k_SiII = 0.0, k_SiII_SiII = 0.0)
 
-Struct to hold nuisance parameters for the contaminants of the Lyman-α forest model.
-
-# Fields
-## Metals
-- `f_SiIII`: Amplitude of the Lyα–SiIII correlated metal contamination (default: 6.0e-3)
-- `f_SiII`: Amplitude of the Lyα–SiII metal contamination (default: 0.0)
-- `f_SiII_SiII`: Amplitude of the SiII–SiII additive contamination term (default: 0.0)
-- `r_SiIIa`: Line-strength ratio modifier for the SiIIa/SiIIb transition (default: 0.0)
-- `r_SiII_SiIII`: Cross-correlation amplitude modifier between SiII and SiIII (default: 0.0)
-- `k_SiIII`: Scale controlling decorrelation for SiIII features (default: 0.0)
-- `k_SiII`: Scale controlling decorrelation for SiII features (default: 0.0)
-- `k_SiII_SiII`: Damping/width scale for the SiII–SiII additive term (default: 0.0)
-
-## HCD (high-column-density absorber) parameters:
-- `f_HCD_LLS`: Fractional amplitude for the Lyman-limit systems (LLS) contribution (default: 0.0)
-- `f_HCD_subDLA`: Fractional amplitude for sub-DLA systems (default: 0.0)
-- `f_HCD_smallDLA`: Fractional amplitude for small DLA systems (default: 0.0)
-- `f_HCD_largeDLA`: Fractional amplitude for large DLA systems (default: 0.0)
+Struct to hold metal contaminant parameters for the Lyman-α forest model.
 """
 struct MetalContaminants{T <: Real} <: ModelParameters
     f_SiIII::T; f_SiII::T; f_SiII_SiII::T; r_SiIIa::T
@@ -76,20 +62,25 @@ MetalContaminants(;
 )
 
 function Base.show(io::IO, params::MetalContaminants)
-    println(io, "MetalContaminants:")
-    println(io, "  f_SiIII: ", params.f_SiIII)
-    println(io, "  f_SiII: ", params.f_SiII)
-    println(io, "  f_SiII_SiII: ", params.f_SiII_SiII)
-    println(io, "  r_SiIIa: ", params.r_SiIIa)
-    println(io, "  r_SiII_SiIII: ", params.r_SiII_SiIII)
-    println(io, "  k_SiIII: ", params.k_SiIII)
-    println(io, "  k_SiII: ", params.k_SiII)
-    return print(io, "  k_SiII_SiII: ", params.k_SiII_SiII)
+    return print(
+        io,
+        "MetalContaminants(f_SiIII = ", params.f_SiIII,
+        ", f_SiII = ", params.f_SiII,
+        ", f_SiII_SiII = ", params.f_SiII_SiII,
+        ", r_SiIIa = ", params.r_SiIIa,
+        ", r_SiII_SiIII = ", params.r_SiII_SiIII,
+        ", k_SiIII = ", params.k_SiIII,
+        ", k_SiII = ", params.k_SiII,
+        ", k_SiII_SiII = ", params.k_SiII_SiII, ")"
+    )
 end
 
-# Calculate the metal correction from the nuissance parameters comments are referring to Chaves-Montero, J. et al. (2026)
-# “Cosmological analysis of the DESI DR1 Lyman alpha 1D power spectrum.” arXiv. Available at: https://doi.org/10.48550/arXiv.2601.21432.
-function (params::MetalContaminants)(
+"""
+    (metals::MetalContaminants)(k, F̄; ΔV_LyaSiIII, ΔV_LyaSiIIb, ΔV_LyaSiIIa, ΔV_SiIIb_SiIII, ΔV_SiIIa_SiIII, ΔV_SiII_SiII, r_ab, r_ac, r_bc, r_a3, r_b3)
+
+Calculate the metal correction, the model matches Chaves-Montero, J. et al. (2026): “Cosmological analysis of the DESI DR1 Lyman alpha 1D power spectrum.” arXiv. Available at: https://doi.org/10.48550/arXiv.2601.21432
+"""
+function (metals::MetalContaminants)(
         k,
         F_bar;
         # Velocity separations from Table 2 [km / s]
@@ -108,17 +99,17 @@ function (params::MetalContaminants)(
     )
 
     # Amplitude scalings A_x = f_x / (1 - F_bar)  (eq. 4.1)
-    A_SiIII = params.f_SiIII / (1 - F_bar)
-    A_SiII = r_b3 * params.f_SiII / (1 - F_bar) # Note the factor of r_b3 as in github.com/igmhub/cup1d/blob/main/cup1d/contaminants/si_add.py#L186
+    A_SiIII = metals.f_SiIII / (1 - F_bar)
+    A_SiII = r_b3 * metals.f_SiII / (1 - F_bar) # Note the factor of r_b3 as in github.com/igmhub/cup1d/blob/main/cup1d/contaminants/si_add.py#L186
 
     # Scale-dependent decorrelation factors D_x = 2 - 2/(1 + exp(-k / k_x))
-    D_SiIII = 2 - 2 / (1 + exp(-k / params.k_SiIII))
-    D_SiII = 2 - 2 / (1 + exp(-k / params.k_SiII))
+    D_SiIII = 2 - 2 / (1 + exp(-k / metals.k_SiIII))
+    D_SiII = 2 - 2 / (1 + exp(-k / metals.k_SiII))
 
     # C_Lyα-SiIII  (eq. 4.3, with decorrelation on cross term)
     C_LyaSiIII = A_SiIII^2 + D_SiIII * 2 * A_SiIII * cos(k * ΔV_LyaSiIII)
 
-    r = r_ab * params.r_SiIIa  # effective Siiia/Siiib ratio (eq. 4, deviations from optically thin)
+    r = r_ab * metals.r_SiIIa  # effective Siiia/Siiib ratio (eq. 4, deviations from optically thin)
 
     # C_Lyα-SiII  (eq. 4.4, with decorrelation on cross terms)
     C_LyaSiII = A_SiII^2 * (1 + r^2) +
@@ -128,7 +119,7 @@ function (params::MetalContaminants)(
     )
 
     # C_SiII-SiIII  (eq. 4.5, with rSiII_SiIII deviation from optically thin)
-    C_SiII_SiIII = 2 * A_SiIII * A_SiII * params.r_SiII_SiIII * (
+    C_SiII_SiIII = 2 * A_SiIII * A_SiII * metals.r_SiII_SiIII * (
         cos(k * ΔV_SiIIb_SiIII) +
             r * cos(k * ΔV_SiIIa_SiIII)
     )
@@ -137,10 +128,10 @@ function (params::MetalContaminants)(
     multiplicative = 1 + C_LyaSiIII + C_LyaSiII + C_SiII_SiIII
 
     # C_SiIIa-SiIIb  (eq. 4.6, additive) Note that this was taken from: github.com/igmhub/cup1d/blob/main/cup1d/contaminants/si_add.py#L186
-    C_SiII_SiII = params.f_SiII_SiII^2 * r_bc^2 * (
+    C_SiII_SiII = metals.f_SiII_SiII^2 * r_bc^2 * (
         1 + r_ab^2 +
             2 * r_ab * cos(k * ΔV_SiII_SiII)
-    ) * exp(-k^2 / params.k_SiII_SiII^2)
+    ) * exp(-k^2 / metals.k_SiII_SiII^2)
 
     # total additive correction
     additive = C_SiII_SiII
@@ -148,6 +139,9 @@ function (params::MetalContaminants)(
     return multiplicative, additive
 end
 
+# HCD Template fitting formulas matching:
+# Rogers, K.K. et al. (2018) “Simulating the effect of high column density absorbers on the one-dimensional Lyman-alpha forest flux power spectrum,”
+# Monthly Notices of the Royal Astronomical Society, 474(3), pp. 3032–3042. Available at: https://doi.org/10.1093/mnras/stx2942.
 const HCD_TEMPLATES = (;
     LLS = (a = PowerLawEvolution(2.2001, 0.0134; zₚ = HCD_Z_PIVOT), b = PowerLawEvolution(36.449, -0.0674; zₚ = HCD_Z_PIVOT)),
     subDLA = (a = PowerLawEvolution(1.5083, 0.0994; zₚ = HCD_Z_PIVOT), b = PowerLawEvolution(81.388, -0.2287; zₚ = HCD_Z_PIVOT)),
@@ -155,31 +149,58 @@ const HCD_TEMPLATES = (;
     largeDLA = (a = PowerLawEvolution(0.8633, 0.2943; zₚ = HCD_Z_PIVOT), b = PowerLawEvolution(429.58, -0.4964; zₚ = HCD_Z_PIVOT)),
 )
 
+"""
+    HCDContaminants(; LLS = 0.0, subDLA = 0.0, smallDLA = 0.0, largeDLA = 0.0)
+
+Struct to hold high column density (HCD) contaminant parameters for the Lyman-α forest model.
+"""
 struct HCDContaminants{T <: Real} <: ModelParameters
     LLS::T; subDLA::T; smallDLA::T; largeDLA::T
 end
 
 HCDContaminants(; LLS = 0.0, subDLA = 0.0, smallDLA = 0.0, largeDLA = 0.0) = HCDContaminants(promote(LLS, subDLA, smallDLA, largeDLA)...)
-
+Base.show(io::IO, params::HCDContaminants) = print(io, "HCDContaminants(LLS = ", params.LLS, ", subDLA = ", params.subDLA, ", smallDLA = ", params.smallDLA, ", largeDLA = ", params.largeDLA, ")")
 Base.values(h::HCDContaminants) = (h.LLS, h.subDLA, h.smallDLA, h.largeDLA)
 
+# Catch any mismatch between the HCD_TEMPLATES and HCDContaminants fields
 @assert propertynames(HCD_TEMPLATES) == fieldnames(HCDContaminants)
 
+"""
+    HCDAbsorber(f, a, b)
+
+Struct to represent a single HCD absorber with its parameters at a given redshift `z`.
+"""
 struct HCDAbsorber{F <: Real, A <: Real, B <: Real}
     f::F; a::A; b::B
 end
+Base.show(io::IO, h::HCDAbsorber) = print(io, "HCDAbsorber(f = ", h.f, ", a = ", h.a, ", b = ", h.b, ")")
 (h::HCDAbsorber)(k) = h.f * (h.a * exp(h.b * k) - 1)^(-2)
 
+"""
+    hcd_absorbers(z, hcd::HCDContaminants)
+
+Generate a collection of HCDAbsorber instances for each type of HCD contaminant at redshift `z`.
+"""
 function hcd_absorbers(z, hcd::HCDContaminants)
     return map(values(HCD_TEMPLATES), values(hcd)) do t, f
         HCDAbsorber(f, t.a(z), t.b(z))
     end
 end
 
+"""
+    thermal_broadening(k; kₛ = 0.11)
+
+Compute the thermal broadening factor for a given wave number `k` and thermal scale `kₛ`.
+"""
 @inline function thermal_broadening(k; kₛ = 0.11)
     return exp(-(k / kₛ)^2)
 end
 
+"""
+    flux𝐏_model(z, F̄, 𝐏, bias::LymanBiasParameters, metals::MetalContaminants, hcds::HCDContaminants)
+
+Compute the Lyα forest 1D power spectrum model for a given redshift `z`, mean flux `F̄`, 1D power spectrum components `𝐏`, bias parameters, metal contaminants, and HCD contaminants.
+"""
 function flux𝐏_model(z, F̄, 𝐏, bias::LymanBiasParameters, metals::MetalContaminants, hcds::HCDContaminants)
     β = bias.β(z)
     A = bias.F(z)
@@ -198,17 +219,13 @@ function flux𝐏_model(z, F̄, 𝐏, bias::LymanBiasParameters, metals::MetalCo
 end
 
 """
-    ps1d_eft!(out, ks, zs, integrals; bias_params)
+    flux𝐏(ks, zs, F̄s, 𝐏s; bias = LymanBiasParameters(), metals = MetalContaminants(), hcds = HCDContaminants())
 
-Compute the Lyα forest 1D power spectrum model for given wave numbers, redshifts, and 1D power spectrum components.
+Compute the Lyα forest 1D power spectrum for a collection of wave numbers `ks`, redshifts `zs`, mean fluxes `F̄s`, and 1D power spectrum components `𝐏s`, with optional bias parameters,
+metal contaminants, and HCD contaminants.
 
-# Arguments
-- `out::AbstractVector{<:AbstractVector}`: Pre-allocated output array to store the model predictions (size: length(zs) x length(ks))
-- `ks::AbstractVector{<:AbstractVector{T}}`: 2D array of wave numbers (size: length(zs) x length(ks))
-- `zs::AbstractVector`: Vector of redshifts (size: length(zs))
-- `integrals::AbstractVector`: Pre-computed 1D power spectrum components from the model
-- `bias_params::BiasParameters`: Bias parameters for the model (optional, default: BiasParameters with default values)
-- `nuissance_params::NuissanceParameters`: Nuissance parameters for the model (optional, default: NuissanceParameters with default values)
+Note that `ks` should be a vector of vectors, where each inner vector corresponds to the wave numbers for a specific redshift in `zs`. Moreover, `F̄s` and `𝐏s` should be vectors of the same length as `zs`,
+containing the mean flux and 1D power spectrum components for each redshift, respectively.
 """
 function flux𝐏(
         ks::AbstractVector{<:AbstractVector},

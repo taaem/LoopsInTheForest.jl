@@ -212,7 +212,7 @@ Construct a batch SPT problem for multiple k-modes, models, and power spectra.
 - `settings`: Integration settings (default: `OneLoopIntegration{T}()`)
 """
 function OneLoopBatchProblem(
-        ks, models, pss; diagrams = [P13μ, P22μ], settings = OneLoopIntegration{Float64}()
+        ks, models, pss; diagrams = (P13μ, P22μ), settings = OneLoopIntegration{Float64}()
     )
     # Ensure vector inputs
     pss = _vec(pss)

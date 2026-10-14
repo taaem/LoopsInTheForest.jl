@@ -34,6 +34,8 @@ default_prior(::Type{<:HCDContaminants}) = (;
     log_f_HCD_largeDLA = Uniform(-11.0, -0.03),
 )
 
+default_prior() = merge(default_prior(LymanBiasParameters), default_prior(MetalContaminants), default_prior(HCDContaminants))
+
 @model function model_bias(prior = default_prior(LymanBiasParameters))
     α_β ~ prior.α_β
     γ_β ~ prior.γ_β
@@ -44,6 +46,14 @@ default_prior(::Type{<:HCDContaminants}) = (;
 
     return LymanBiasParameters(; α_β, γ_β, α_F, γ_F, α_ct, γ_ct)
 end
+generate_model_params(bias::LymanBiasParameters) = (
+    α_β = bias.β.α,
+    γ_β = bias.β.γ,
+    α_F = bias.F.α,
+    γ_F = bias.F.γ,
+    α_ct = bias.ct.α,
+    γ_ct = bias.ct.γ,
+)
 
 @model model_metals_off() = MetalContaminants()
 @model function model_metals(prior = default_prior(MetalContaminants))
@@ -67,6 +77,18 @@ end
 
     return MetalContaminants(; f_SiIII, f_SiII, f_SiII_SiII, r_SiIIa, r_SiII_SiIII, k_SiIII, k_SiII, k_SiII_SiII)
 end
+function generate_model_params(metals::MetalContaminants)
+    return (
+        log_f_SiIII = log(metals.f_SiIII),
+        log_k_SiIII = log(metals.k_SiIII),
+        log_f_SiII = log(metals.f_SiII),
+        log_k_SiII = log(metals.k_SiII),
+        log_r_SiIIa = log(metals.r_SiIIa),
+        log_r_SiII_SiIII = log(metals.r_SiII_SiIII),
+        log_f_SiII_SiII = log(metals.f_SiII_SiII),
+        log_k_SiII_SiII = log(metals.k_SiII_SiII),
+    )
+end
 
 @model model_hcds_off() = HCDContaminants()
 @model function model_hcds(prior = default_prior(HCDContaminants))
@@ -82,6 +104,14 @@ end
 
     return HCDContaminants(; LLS = f_HCD_LLS, subDLA = f_HCD_subDLA, smallDLA = f_HCD_smallDLA, largeDLA = f_HCD_largeDLA)
 end
+function generate_model_params(hcds::HCDContaminants)
+    return (
+        log_f_HCD_LLS = log(hcds.LLS),
+        log_f_HCD_subDLA = log(hcds.subDLA),
+        log_f_HCD_smallDLA = log(hcds.smallDLA),
+        log_f_HCD_largeDLA = log(hcds.largeDLA),
+    )
+end
 
 struct LymanDataModel{Z, Q, P, O, S, F}
     zs::Z
@@ -91,6 +121,8 @@ struct LymanDataModel{Z, Q, P, O, S, F}
     Σ::S
     F̄s::F
 end
+
+LymanDataModel(old::LymanDataModel; zs = old.zs, qs = old.qs, flux𝐏 = old.flux𝐏, σ = old.σ, Σ = old.Σ, F̄s = old.F̄s) = LymanDataModel(zs, qs, flux𝐏, σ, Σ, F̄s)
 
 function Base.show(io::IO, data::LymanDataModel)
     return print(io, "LymanDataModel(zs = ", data.zs, ", length = ", size(data.Σ, 1), ")")
@@ -154,6 +186,28 @@ end
     return solve_oneloop_and_project(lin𝐏, D₊s, velocity_conversion, zs)
 end
 
+"""
+    LymanFluxInput
+
+Struct to hold the full set of parameters for the Lyman-α forest model, including the linear power spectrum, bias parameters, and nuissance parameters for contaminants.
+Mostly for convenience to pass around the model parameters as a single object.
+"""
+struct LymanFluxInput{P, B, M, H}
+    𝐏s::P
+    bias::B
+    metals::M
+    hcds::H
+end
+
+generate_model_params(input::LymanFluxInput) = merge(
+    generate_model_params(input.bias),
+    generate_model_params(input.metals),
+    generate_model_params(input.hcds),
+)
+
+flux𝐏(qs, zs, F̄s, m::LymanFluxInput) = flux𝐏(qs, zs, F̄s, m.𝐏s, m.bias, m.metals, m.hcds)
+flux𝐏(data::LymanDataModel, m::LymanFluxInput; qs = data.qs) = flux𝐏(qs, data.zs, data.F̄s, m)
+
 
 @model function model_flux𝐏(data::LymanDataModel, y, model_𝐏, model_bias, model_metals, model_hcds)
     𝐏s ~ to_submodel(model_𝐏, false)
@@ -161,11 +215,13 @@ end
     metals ~ to_submodel(model_metals, false)
     hcds ~ to_submodel(model_hcds, false)
 
-    flux = flux𝐏(data.qs, data.zs, data.F̄s, 𝐏s, bias, metals, hcds)
+    m = LymanFluxInput(𝐏s, bias, metals, hcds)
+
+    flux = flux𝐏(data, m)
 
     y ~ MvNormalFast(vecflattened(flux), data.Σ)
 
-    return LymanDataModel(data.zs, data.qs, flux, data.σ, data.Σ, data.F̄s)
+    return m
 end
 
 function model_flux𝐏(

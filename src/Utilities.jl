@@ -204,3 +204,47 @@ function MvNormalFast(μ::AbstractVector{<:Real}, Σ::AbstractMatrix{<:Real})
     R = Base.promote_eltype(μ, Σ)
     return MvNormal{R, typeof(Σ), typeof(μ)}(μ, Σ)
 end
+
+latex(s::Symbol) = latex(Val(s))
+latex(::Val{S}) where {S} = error("latex not implemented for :$S")
+
+# %% Bias parameters
+latex(::Val{:α_β}) = L"\alpha_\beta"
+latex(::Val{:γ_β}) = L"\gamma_\beta"
+latex(::Val{:α_F}) = L"\alpha_F"
+latex(::Val{:γ_F}) = L"\gamma_F"
+latex(::Val{:α_ct}) = L"\alpha_{\text{ct}}"
+latex(::Val{:γ_ct}) = L"\gamma_{\text{ct}}"
+
+# %% Metal contaminants
+latex(::Val{:f_SiIII}) = L"f_{\text{SiIII}}"
+latex(::Val{:log_f_SiIII}) = L"\ln f_{\text{SiIII}}"
+latex(::Val{:f_SiII}) = L"f_{\text{SiII}}"
+latex(::Val{:log_f_SiII}) = L"\ln f_{\text{SiII}}"
+latex(::Val{:f_SiII_SiII}) = L"f_{\text{SiII‐SiII}}"
+latex(::Val{:log_f_SiII_SiII}) = L"\ln f_{\text{SiII‐SiII}}"
+
+latex(::Val{:r_SiIIa}) = L"r_{\text{SiIIa}}"
+latex(::Val{:log_r_SiIIa}) = L"\ln r_{\text{SiIIa}}"
+latex(::Val{:r_SiII_SiIII}) = L"r_{\text{SiII‐SiIII}}"
+latex(::Val{:log_r_SiII_SiIII}) = L"\ln r_{\text{SiII‐SiIII}}"
+
+latex(::Val{:k_SiIII}) = L"k_{\text{SiIII}}"
+latex(::Val{:log_k_SiIII}) = L"\ln k_{\text{SiIII}}"
+latex(::Val{:k_SiII}) = L"k_{\text{SiII}}"
+latex(::Val{:log_k_SiII}) = L"\ln k_{\text{SiII}}"
+latex(::Val{:k_SiII_SiII}) = L"k_{\text{SiII‐SiII}}"
+latex(::Val{:log_k_SiII_SiII}) = L"\ln k_{\text{SiII‐SiII}}"
+
+latex(::Val{:R_SiII_SiIII}) = L"R_{\text{SiII‐SiIII}}"
+latex(::Val{:c_SiII_SiII}) = L"c_{\text{SiII‐SiII}}"
+
+# %% HCD contaminants
+latex(::Val{:f_HCD_LLS}) = L"f^{\text{HCD}}_{\text{LLS}}"
+latex(::Val{:log_f_HCD_LLS}) = L"\ln f^{\text{HCD}}_{\text{LLS}}"
+latex(::Val{:f_HCD_subDLA}) = L"f^{\text{HCD}}_{\text{subDLA}}"
+latex(::Val{:log_f_HCD_subDLA}) = L"\ln f^{\text{HCD}}_{\text{subDLA}}"
+latex(::Val{:f_HCD_smallDLA}) = L"f^{\text{HCD}}_{\text{smallDLA}}"
+latex(::Val{:log_f_HCD_smallDLA}) = L"\ln f^{\text{HCD}}_{\text{smallDLA}}"
+latex(::Val{:f_HCD_largeDLA}) = L"f^{\text{HCD}}_{\text{largeDLA}}"
+latex(::Val{:log_f_HCD_largeDLA}) = L"\ln f^{\text{HCD}}_{\text{largeDLA}}"

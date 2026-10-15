@@ -206,6 +206,31 @@ function MvNormalFast(μ::AbstractVector{<:Real}, Σ::AbstractMatrix{<:Real})
 end
 
 """
+    fishermatrix(model::{<:DynamicPPL.Model}, params::NamedTuple; hessian = ForwardDiff.hessian)
+
+Compute the Fisher Information Matrix (FIM) for a given Turing model and a `NamedTuple` of parameters.
+The FIM is computed as the negative Hessian of the log-likelihood function evaluated at the specified parameters.
+A different backend for computing the Hessian can be specified via the `hessian` keyword argument.
+"""
+function fishermatrix(model::M, params::NamedTuple; hessian = ForwardDiff.hessian) where {M <: DynamicPPL.Model}
+    # Convert NamedTuple parameters to a flat vector for ForwardDiff
+    params_vec = ComponentVector(params)
+    axes = first(ComponentArrays.getaxes(params_vec))
+
+    # Convert the flat representation back to the NamedTuple for the Turing model evaluation
+    f_loglik(θ) = loglikelihood(model, NamedTuple(θ))
+
+    # Compute the Fisher Information Matrix using the negative Hessian of the log-likelihood
+    F = -hessian(f_loglik, params_vec)
+
+    # Wrap the matrix in a ComponentMatrix to retain the parameter names
+    FIM = ComponentMatrix(F, axes, axes)
+
+    return FIM
+end
+
+
+"""
     latex(s::Symbol)
 
 Return LaTeX representation of a symbol `s`. Uses `Val` dispatch for specific symbols. If no specific implementation exists, throws an error.

@@ -1,20 +1,23 @@
 module LoopsInTheForest
 
+# General packages
 using ArraysOfArrays
 using CommonSolve
 using ComponentArrays
+using FastInterpolations
 using ForwardDiff
 using HCubature
-using DataInterpolations
 using Integrals
 using SciMLBase
 using StatsBase: mad, median
 using Reexport
+using Roots
+# Turing and probabilistic programming
 using DynamicPPL
 using Distributions
 using Turing
 using OptimizationOptimJL: LBFGS
-using Roots
+# Helper and utility packages
 using LaTeXStrings
 using ProgressMeter
 
@@ -32,11 +35,11 @@ export OneDimProjBatchProblem, OneDimProjProblem, OneDimProjSolution
 
 # Utility functions: variance, rescaling, domains
 include("Utilities.jl")
-export latex, σ2, σ2_d, fishermatrix
+export fishermatrix, latex, lin𝐏_σ², lin𝐏_σ²d
 
 # Interpolation of batch solutions
 include("Interpolation.jl")
-export LogSpline
+export LogLogInterpolation
 
 # Lyman-α Forest EFT
 include("LymanEFT.jl")
@@ -53,6 +56,6 @@ include("LymanWDMConstraints.jl")
 
 # Scanning of parameter space
 include("ParameterScan.jl")
-export GridScan, ScanPoint, LineScan, extract
+export GridScan, LineScan, ScanPoint, extract
 
 end # module LoopsInTheForest

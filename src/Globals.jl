@@ -15,13 +15,6 @@ const DEFAULT_ϵ_REL = 1.0e-4
 const DEFAULT_ϵ_ABS = 1.0e-10
 
 # ============================================================================ #
-# Type Definitions
-# ============================================================================ #
-
-"""Power spectrum type: interpolated function or callable P(k)."""
-const PowerSpectrum = Union{CubicSpline, LinearInterpolation, Function}
-
-# ============================================================================ #
 # Diagram Type Hierarchy
 # ============================================================================ #
 
@@ -128,7 +121,6 @@ Ensure input is a vector (internal utility).
 # Performance Note
 Type-stable for both scalar and vector inputs.
 """
-_vec(x::DataInterpolations.AbstractInterpolation) = [x]
 _vec(x::AbstractVector) = x
 _vec(x) = [x]
 

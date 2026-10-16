@@ -83,8 +83,7 @@ Single k-mode one-loop calculation problem.
 - `O<:OneLoopIntegration`: Integration settings type
 """
 struct OneLoopProblem{
-        T <: Real,
-        PS <: DataInterpolations.AbstractInterpolation{T},
+        T <: Real, PS,
         M <: AbstractModel,
         D <: AbstractDiagram,
         O <: OneLoopIntegration{T},
@@ -99,8 +98,7 @@ struct OneLoopProblem{
     function OneLoopProblem(
             k::T, model::M, ps::PS, diagram::D, settings::O
         ) where {
-            T <: Real,
-            PS <: DataInterpolations.AbstractInterpolation{T},
+            T <: Real, PS,
             M <: AbstractModel,
             D <: AbstractDiagram,
             O <: OneLoopIntegration{T},
@@ -135,7 +133,7 @@ Construct a single-mode one-loop problem.
 function OneLoopProblem(
         k, model, ps; diagram = CombinedD, settings = OneLoopIntegration{Float64}()
     )
-    T = eltype(ps.u)
+    T = eltype(ps.y)
 
     s = OneLoopIntegration(
         T.(settings.qrange), settings.splitdomains,
@@ -163,7 +161,7 @@ Batch calculation of one-loop SPT for multiple k-modes, power spectra, and model
 - `M`: Collection of model types
 - `D`: Collection of diagram types
 """
-struct OneLoopBatchProblem{T <: Real, PS <: DataInterpolations.AbstractInterpolation{T}, M, D}
+struct OneLoopBatchProblem{T <: Real, PS, M, D}
     ks::Vector{T}
     models::M
     pss::Vector{PS}
@@ -177,7 +175,7 @@ struct OneLoopBatchProblem{T <: Real, PS <: DataInterpolations.AbstractInterpola
             pss::Vector{PS},
             diagrams::D,
             settings::OneLoopIntegration{T},
-        ) where {T <: Real, PS <: DataInterpolations.AbstractInterpolation, M, D}
+        ) where {T <: Real, PS, M, D}
         # Validation
         all(>(0), ks) || throw(ArgumentError("All k values must be positive"))
         !isempty(ks) || throw(ArgumentError("ks cannot be empty"))
@@ -216,7 +214,7 @@ function OneLoopBatchProblem(
     )
     # Ensure vector inputs
     pss = _vec(pss)
-    T = eltype(first(pss).u)
+    T = eltype(first(pss).y)
 
     models = _tuple(models)
     ks = T.(_vec(ks))
@@ -242,13 +240,13 @@ Solution container for batch one-loop SPT calculations.
 
 # Type Parameters
 - `T<:Real`: Numeric type of solution values
-- `I<:DataInterpolations.AbstractInterpolation{T}`: Interpolation type for solution slices
+- `I`: Interpolation type for solution slices
 - `P<:OneLoopBatchProblem`: Problem type
 """
-struct OneLoopSolution{I <: DataInterpolations.AbstractInterpolation, P <: OneLoopBatchProblem}
+struct OneLoopSolution{I, P <: OneLoopBatchProblem}
     retcode::SciMLBase.ReturnCode.T
     prob::P
-    u::Array{I}
+    u::Array{I, 2}
 end
 
 function Base.show(io::IO, ::MIME"text/plain", sol::OneLoopSolution)
@@ -496,7 +494,7 @@ function diagram_UV_P13(model::AbstractModel, _, _)
 end
 
 @inline function diagram_UV_P13(::SPTModel{δδCorr}, k::T, ps) where {T <: Real}
-    return T(-61 / 210) * k^2 * σ2_d(ps)
+    return T(-61 / 210) * k^2 * lin𝐏_σ²d(ps)
 end
 
 
@@ -619,8 +617,6 @@ Integrated result.
 """
 function _perform_integration(integrand::F, prob::OneLoopProblem{T}; prefactor = one(T), reltol = T(DEFAULT_ϵ_REL), abstol = T(DEFAULT_ϵ_ABS), maxiters = 500_000, kwargs...) where {F, T <: Real}
     # Figure out the return type of the integrand
-
-
     integration_function = if prob.settings.batchmode
         prototype = zeros(T, 1, 1)
         BatchIntegralFunction(integrand, prototype)
@@ -727,10 +723,10 @@ function CommonSolve.solve(prob::OneLoopBatchProblem{T}; kwargs...) where {T}
 
     # Create interpolations over k for each (ps_func, model) combination
     itps = [
-        CubicSpline(
-                @view(result[i_ps, i_mod, mask[i_ps, i_mod]]),
-                @view(prob.ks[mask[i_ps, i_mod]]);
-                extrapolation = ExtrapolationType.Extension
+        cubic_interp(
+                @view(prob.ks[mask[i_ps, i_mod]]),
+                @view(result[i_ps, i_mod, mask[i_ps, i_mod]]);
+                extrap = Extrap(:extend)
             ) for i_ps in 1:n_ps, i_mod in 1:n_mod
     ]
 

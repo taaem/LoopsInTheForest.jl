@@ -12,9 +12,9 @@ Single-k 1D projection integral problem.
 - `model::M`: Model to decide which projection kernel to use (SPTδδ -> I0, SPTδθ -> I2, SPTθθ -> I4)
 - `filterscale::T`: Gaussian filter scale
 - `qmax::T`: Upper integration cutoff
-- `ps::PS`: Linear power spectrum P_L(q)
+- `ps::PS`: Power spectrum interpolation function
 """
-struct OneDimProjProblem{T <: Real, M <: AbstractModel, PS <: DataInterpolations.AbstractInterpolation}
+struct OneDimProjProblem{T <: Real, M <: AbstractModel, PS}
     k::T
     model::M
     filterscale::T
@@ -30,7 +30,7 @@ Construct a `OneDimProjProblem` with floating-point normalization.
 # Arguments
 - `k`: External wave number
 - `model::AbstractModel`: Model type (e.g. `SPTδδ`, `SPTδθ`, `SPTθθ`)
-- `ps`: Linear power spectrum P_L(q)
+- `ps`: Power spectrum interpolation function
 
 # Keyword Arguments
 - `qmax`: Upper integration cutoff (default: `DEFAULT_Q_MAX`)
@@ -55,7 +55,7 @@ Batch 1D projection integrals over multiple k-modes.
 - `qmax::T`: Upper integration cutoff
 - `pss::Vector{PS}`: Power spectra, one per model
 """
-struct OneDimProjBatchProblem{T <: Real, M, PS <: DataInterpolations.AbstractInterpolation}
+struct OneDimProjBatchProblem{T <: Real, M, PS}
     ks::Vector{T}
     models::M
     pss::Vector{PS}
@@ -65,7 +65,7 @@ struct OneDimProjBatchProblem{T <: Real, M, PS <: DataInterpolations.AbstractInt
 
     function OneDimProjBatchProblem(
             ks::Vector{T}, models::M, pss::Vector{PS}, filterscale::T, qmax::T
-        ) where {T <: Real, PS <: DataInterpolations.AbstractInterpolation, M}
+        ) where {T <: Real, PS, M}
         # Validation
         !isempty(ks) || throw(ArgumentError("ks cannot be empty"))
         all(>(0), ks) || throw(ArgumentError("All k values must be positive"))
@@ -139,12 +139,12 @@ Solution container for batch 1D projection integrals.
 # Fields
 - `retcode`: SciML return code indicating success/failure
 - `prob::P`: Original problem specification
-- `u::Array{I}`: Solution for each model as an interpolation over k
+- `u::Vector{I}`: Solution for each model as an interpolation over k
 """
-struct OneDimProjSolution{I <: DataInterpolations.AbstractInterpolation, P <: OneDimProjBatchProblem}
+struct OneDimProjSolution{I, P <: OneDimProjBatchProblem}
     retcode::SciMLBase.ReturnCode.T
     prob::P
-    u::Array{I}
+    u::Vector{I}
 end
 
 function Base.show(io::IO, ::MIME"text/plain", sol::OneDimProjSolution)
@@ -287,7 +287,7 @@ function CommonSolve.solve(prob::OneDimProjBatchProblem; kwargs...)
     end
 
     # Create interpolations over k for each projection
-    itps = [CubicSpline(result[i, :], prob.ks) for i in eachindex(prob.models)]
+    itps = [cubic_interp(prob.ks, result[i, :]) for i in eachindex(prob.models)]
 
     return OneDimProjSolution(SciMLBase.ReturnCode.Success, prob, itps)
 end

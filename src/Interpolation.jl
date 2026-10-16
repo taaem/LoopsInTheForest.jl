@@ -2,25 +2,23 @@
 # Interpolation Helpers
 # ============================================================================ #
 
-struct LogSpline{T, I <: DataInterpolations.AbstractInterpolation{T}} <: DataInterpolations.AbstractInterpolation{T}
-    _itp::I
+"""
+    LogLogInterpolation{X, Y, I}(x::Vector{X}, y::Vector{Y}, itp::I)
+
+Thin wrapper around a PCHIP interpolation from `FastInterpolations.jl`, where the interpolation is performed in log-log space.
+This is useful for interpolating functions that are expected to follow a power-law behavior.
+"""
+struct LogLogInterpolation{X, Y, I}
+    x::Vector{X}
+    y::Vector{Y}
+    itp::I
 end
 
-function LogSpline(u::AbstractVector, t::AbstractVector; kwargs...)
-    all(>(0), u) || throw(ArgumentError("All u values must be positive for LogSpline"))
-    all(>(0), t) || throw(ArgumentError("All t values must be positive for LogSpline"))
-    itp = PCHIPInterpolation(log.(u), log.(t); kwargs...)
-    return LogSpline{eltype(u), typeof(itp)}(itp)
+function LogLogInterpolation(x, y; kwargs...)
+    all(>(0), x) || throw(ArgumentError("All x values must be positive for LogLogInterpolation"))
+    all(>(0), y) || throw(ArgumentError("All y values must be positive for LogLogInterpolation"))
+    itp = pchip_interp(log.(x), log.(y); kwargs...)
+    return LogLogInterpolation{eltype(x), eltype(y), typeof(itp)}(x, y, itp)
 end
 
-(s::LogSpline)(x::Real) = exp(s._itp(log(x)))
-
-function Base.getproperty(s::LogSpline, sym::Symbol)
-    if sym === :u
-        return exp.(getfield(s, :_itp).u)
-    elseif sym === :t
-        return exp.(getfield(s, :_itp).t)
-    else
-        return getfield(s, sym)
-    end
-end
+(s::LogLogInterpolation)(x::Real) = exp(s.itp(log(x)))

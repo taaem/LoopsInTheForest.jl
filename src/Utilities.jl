@@ -14,7 +14,7 @@ Integrand for power spectrum variance σ².
 # Returns
 1/(2π²) q² P_L(q)
 """
-function σ2_kernel(q, ps)
+function _σ2_kernel(q, ps)
     return 1 / (2π^2) * q^2 * ps(q)
 end
 
@@ -34,14 +34,14 @@ Compute variance of density field σ² = ∫ dq/(2π²) q² P_L(q).
 # Returns
 Variance σ².
 """
-function σ2(
+function lin𝐏_σ²(
         ps;
         q_max::Real = DEFAULT_Q_MAX,
         q_min::Real = DEFAULT_Q_MIN,
         integrator = GaussLegendre(),
     )
     domain = (q_min, q_max)
-    prob = IntegralProblem((u, p) -> σ2_kernel(u..., p), domain, ps)
+    prob = IntegralProblem((u, p) -> _σ2_kernel(u..., p), domain, ps)
     return solve(prob, integrator).u
 end
 
@@ -56,12 +56,12 @@ Integrand for displacement variance σ²_d in log-space.
 
 # Arguments
 - `logq`: Log₁₀ of wave number
-- `ps::PowerSpectrum`: Linear power spectrum
+- `ps`: Linear power spectrum
 
 # Returns
 1/(6π²) ln(10) q P_L(q)
 """
-function σ2_d_kernel(logq, ps::PowerSpectrum)
+function _σ²d_kernel(logq, ps)
     q = exp10(logq)
     return 1 / (6π^2) * log(10) * q * ps(q)
 end
@@ -84,14 +84,14 @@ Used for IR-safe one-loop calculations.
 # Returns
 Displacement variance σ²_d.
 """
-function σ2_d(
-        ps::PowerSpectrum;
+function lin𝐏_σ²d(
+        ps;
         q_max::Real = DEFAULT_Q_MAX,
         q_min::Real = DEFAULT_Q_MIN,
         integrator = GaussLegendre(),
     )
     domain = (log10(q_min), log10(q_max))
-    prob = IntegralProblem((u, p) -> σ2_d_kernel(u..., p), domain, ps)
+    prob = IntegralProblem((u, p) -> _σ²d_kernel(u..., p), domain, ps)
     return solve(prob, integrator).u
 end
 
@@ -115,7 +115,7 @@ Rescale power spectrum to redshift z using growth factor.
 # Returns
 Rescaled power spectrum P(k,z) = D₊(z)^power × P_L(k,0).
 """
-function ps_rescaled(ps::PowerSpectrum, z; D₊::Function = D₊_EdS, power::Int = 2)
+function ps_rescaled(ps, z; D₊::Function = D₊_EdS, power::Int = 2)
     D_pow = D₊(z)^power
     return isone(D_pow) ? ps : (k) -> D_pow * ps(k)
 end

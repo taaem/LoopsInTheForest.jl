@@ -212,11 +212,9 @@ function solve_oneloop_and_project(pslin, D₊s, velocity_conversion, zs; k1dmax
 
     # Step 3: Convert to velocity units
     ps3dvel = [
-        CubicSpline(
-                (
-                    D₊s[i]^2 * pslin.(ks1d) +
-                    D₊s[i]^4 * ps3d[1, j].(ks1d)
-                ) * velocity_conversion[i]^3, qs1d[:, i]
+        cubic_interp(
+                qs1d[:, i],
+                (D₊s[i]^2 * pslin.(ks1d) + D₊s[i]^4 * ps3d[1, j].(ks1d)) * velocity_conversion[i]^3
             )
             for j in eachindex(models), (i, z) in enumerate(zs)
     ]

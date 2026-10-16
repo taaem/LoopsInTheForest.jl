@@ -2,6 +2,7 @@
 ![Research Software](https://img.shields.io/badge/Research_Software-green?style=for-the-badge&logo=julia&label=Julia)
 [![Documentation](https://img.shields.io/badge/Documentation-blue?style=for-the-badge)](https://klocke.science/projects/LoopsInTheForest.jl/)
 [![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black?style=for-the-badge)](https://github.com/fredrikekre/Runic.jl)
+[![Citation File Format](https://img.shields.io/badge/Citation_File_Format-CFF-blue?style=for-the-badge)](CITATION.cff)
 
 Package for computing the matter power spectrum at 1-loop level, as well as code to compute the 1D Lyman-α flux power spectrum in an EFT approach.
 
@@ -26,6 +27,7 @@ If you use this package in your research, please cite:
 ```bibtex
 TODO
 ```
+See [`CITATION.cff`](CITATION.cff) for machine-readable citation metadata.
 
 ## License
 MIT

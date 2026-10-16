@@ -10,7 +10,9 @@ version: "1.0.0-DEV"
 repository-code: "https://codeberg.org/taaem/LoopsInTheForest.jl"
 url: "https://klocke.science/projects/LoopsInTheForest.jl/"
 license: MIT
-# TODO: add an `identifiers` entry
+# TODO: add an `identifiers` entry (e.g. a Zenodo DOI) if/when this package is archived
+# on its own. Unlike the paper's analysis repo, this package may continue to evolve
+# independently, so a DOI here (if ever added) would be separate from the paper's DOI.
 preferred-citation:
   type: article
   title: "TODO: companion paper title"

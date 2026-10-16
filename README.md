@@ -16,7 +16,7 @@ Requires Julia ≥ 1.13. This package is provided as-is with no guarantee that i
 Since this is not a registered Julia Package, please install manually using
 ```julia
 using Pkg
-Pkg.add(url="https://coderberg.org/taaem/LoopsInTheForest.jl")
+Pkg.add(url="https://codeberg.org/taaem/LoopsInTheForest.jl")
 ```
 
 ## Usage

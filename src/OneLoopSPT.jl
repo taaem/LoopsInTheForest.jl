@@ -10,6 +10,7 @@ Integration configuration for one-loop SPT calculations.
 # Fields
 - `qrange::Tuple{T,T}`: Integration range
 - `splitdomains::Bool`: Split integration domains at singularities
+- `batchmode::Bool`: Use batched integrand evaluation
 - `integrator::I`: Integration algorithm (from Integrals.jl)
 
 # Type Parameters
@@ -117,14 +118,14 @@ function Base.show(io::IO, ::MIME"text/plain", prob::OneLoopProblem)
 end
 
 """
-    OneLoopProblem(k, ps, model; diagram, settings)
+    OneLoopProblem(k, model, ps; diagram, settings)
 
 Construct a single-mode one-loop problem.
 
 # Arguments
 - `k`: External wave number
-- `ps`: Linear power spectrum P_L(k)
 - `model::AbstractModel`: Model type (e.g. `SPTδδ`, `SPTδθ`, `SPTθθ`)
+- `ps`: Linear power spectrum P_L(k)
 
 # Keyword Arguments
 - `diagram`: Diagram type (default: `CombinedD`)
@@ -229,17 +230,16 @@ function OneLoopBatchProblem(
 end
 
 """
-    OneLoopSolution{T, I, P}
+    OneLoopSolution{I, P <:OneLoopBatchProblem}
 
 Solution container for batch one-loop SPT calculations.
 
 # Fields
 - `retcode`: SciML return code indicating success/failure
 - `prob::P`: Original problem specification
-- `u::Array{I}`: Solution array of shape `[ps_func, model]` holding interpolations over k
+- `u::Array{I, 2}`: Solution array of shape `[ps_func, model]` holding interpolations over k
 
 # Type Parameters
-- `T<:Real`: Numeric type of solution values
 - `I`: Interpolation type for solution slices
 - `P<:OneLoopBatchProblem`: Problem type
 """
@@ -502,6 +502,15 @@ end
 # Solver Definitions
 # ============================================================================ #
 
+"""
+    solve(prob::OneLoopProblem; kwargs...)
+
+Solve the one-loop SPT integral for a single k-mode, summing P13 and P22 contributions
+for a `CombinedD` diagram (other diagram types dispatch to `_solve_single`).
+
+# Returns
+`(retcode, value)`, the integration return code and the one-loop power spectrum value at `prob.k`.
+"""
 function CommonSolve.solve(prob::OneLoopProblem{T}; kwargs...) where {T <: Real}
     if prob.diagram isa CombinedDiag
         return _solve_combined(prob; kwargs...)

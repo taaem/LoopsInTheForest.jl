@@ -18,10 +18,10 @@ function _σ2_kernel(q, ps)
     return 1 / (2π^2) * q^2 * ps(q)
 end
 
-"""
-    σ2(ps; q_min, q_max, integrator)
+@doc raw"""
+    lin𝐏_σ²(ps; q_min, q_max, integrator)
 
-Compute variance of density field σ² = ∫ dq/(2π²) q² P_L(q).
+Compute variance of density field $σ^2_\mathrm{d} = \int \frac{dq}{2\pi^2} q^2\, P(q)$.
 
 # Arguments
 - `ps::PowerSpectrum`: Linear power spectrum
@@ -50,9 +50,9 @@ end
 # ============================================================================ #
 
 """
-    σ2_d_kernel(logq, ps)
+    _σ²d_kernel(logq, ps)
 
-Integrand for displacement variance σ²_d in log-space.
+Integrand for displacement variance σ²d in log-space.
 
 # Arguments
 - `logq`: Log₁₀ of wave number
@@ -66,15 +66,15 @@ function _σ²d_kernel(logq, ps)
     return 1 / (6π^2) * log(10) * q * ps(q)
 end
 
-"""
-    σ2_d(ps; q_min, q_max, integrator)
+@doc raw"""
+    lin𝐏_σ²d(ps; q_min, q_max, integrator)
 
-Compute displacement variance σ²_d = ∫ dq/(6π²) P_L(q).
+Compute displacement variance $σ^2_\mathrm{d} = \int \frac{dq}{6\pi^2} P(q)$.
 
 Used for IR-safe one-loop calculations.
 
 # Arguments
-- `ps::PowerSpectrum`: Linear power spectrum
+- `ps`: Linear power spectrum
 
 # Keyword Arguments
 - `q_max`: Cutoff wave number (default: `DEFAULT_Q_MAX`)
@@ -82,7 +82,7 @@ Used for IR-safe one-loop calculations.
 - `integrator`: Integration method (default: `GaussLegendre()`)
 
 # Returns
-Displacement variance σ²_d.
+Displacement variance σ²d.
 """
 function lin𝐏_σ²d(
         ps;
@@ -206,11 +206,13 @@ function MvNormalFast(μ::AbstractVector{<:Real}, Σ::AbstractMatrix{<:Real})
 end
 
 """
-    fishermatrix(model::{<:DynamicPPL.Model}, params::NamedTuple; hessian = ForwardDiff.hessian)
+    fishermatrix(model::DynamicPPL.Model, params::NamedTuple; hessian = ForwardDiff.hessian)
 
 Compute the Fisher Information Matrix (FIM) for a given Turing model and a `NamedTuple` of parameters.
-The FIM is computed as the negative Hessian of the log-likelihood function evaluated at the specified parameters.
-A different backend for computing the Hessian can be specified via the `hessian` keyword argument.
+The FIM is the negative Hessian of the log-likelihood, evaluated at `params`. A different
+autodiff backend can be used via the `hessian` keyword argument.
+
+Returns a `ComponentMatrix` indexed by the parameter names in `params`.
 """
 function fishermatrix(model::M, params::NamedTuple; hessian = ForwardDiff.hessian) where {M <: DynamicPPL.Model}
     # Convert NamedTuple parameters to a flat vector for ForwardDiff
@@ -233,8 +235,8 @@ end
 """
     latex(s::Symbol)
 
-Return LaTeX representation of a symbol `s`. Uses `Val` dispatch for specific symbols. If no specific implementation exists, throws an error.
-New symbols can be added by defining `latex(::Val{:symbol_name}) = L"latex_code"`.
+Return the `LaTeXString` representation of a model parameter symbol `s`, via `Val` dispatch.
+Throws an error if no representation is defined. Add new symbols with `latex(::Val{:name}) = L"..."`.
 """
 latex(s::Symbol) = latex(Val(s))
 latex(::Val{S}) where {S} = error("latex not implemented for :$S")

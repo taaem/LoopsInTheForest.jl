@@ -51,7 +51,11 @@ end
 """
     ScanPoint{NT, M}
 
-A struct to hold the results of a parameter scan, where `NT` is a NamedTuple of the parameters and `M` is either a `Turing.Optimisation.ModeResult` or a `Real` value representing the log-likelihood or log-posterior.
+A single point in a parameter scan.
+
+# Fields
+- `param::NT`: NamedTuple of the scanned parameter values
+- `mode::M`: Either a `Turing.Optimisation.ModeResult` from profiling, or a bare `Real` log-likelihood/log-posterior
 """
 struct ScanPoint{NT <: NamedTuple, M <: Union{Turing.Optimisation.ModeResult, Real}}
     param::NT
@@ -64,10 +68,10 @@ Base.show(io::IO, sp::ScanPoint{<:NamedTuple, <:Real}) = print(io, "ScanPoint(pa
 slim(sp::ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}) = ScanPoint(sp.param, sp.mode.lp)
 
 """
-    extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) -> (params, modes)
-    extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) -> (params, modes)
-    extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Real}}) -> (params, modes)
-    extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Real}}) -> (params, modes)
+    extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) -> (firstvals, lastvals, modes)
+    extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) -> (firstvals, lastvals, modes)
+    extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Real}}) -> (firstvals, lastvals, lp)
+    extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Real}}) -> (firstvals, lastvals, lp)
 
 Extracts the parameters and modes from a collection of `ScanPoint` objects, returning a tuple of parameter values and mode results. This is mostly useful for plotting.
 """
@@ -80,6 +84,8 @@ extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Real}}) = (first.(getpro
     GridScan{NT}
 
 A struct to hold the parameters for a grid scan, where `NT` is a NamedTuple. The `parameters` field is a matrix of NamedTuples representing the grid of parameter values to scan over.
+
+Call as `(g::GridScan)(data::LymanDataModel, model_lin𝐏; kwargs...)` to run the scan, returning a `Matrix` of `ScanPoint`s.
 """
 struct GridScan{NT <: NamedTuple} <: ScanType
     parameters::Matrix{NT}
@@ -120,6 +126,8 @@ A struct to hold the parameters for a line scan, where `NT` is a NamedTuple of t
 The `parameters` field is a vector of NamedTuples representing the parameter values to scan over, where the first variable is expected to a number. This defines the line to scan the second parameter over.
 The second parameter is expected to be a Tuple of two numbers, representing the range to scan over. The first of the two is expected to be at the maximum mode, or at the truth.
 The `score` field is a function that computes the score for a given mode result compared against the truth, and the `method` field specifies the root-finding method to use for finding the threshold crossing.
+
+Call as `(l::LineScan)(data, model_lin𝐏; find_zero_args = (;), kwargs...)` to run the scan, returning a `Vector` of `ScanPoint`s.
 """
 struct LineScan{NT <: NamedTuple, F <: Function, M <: Roots.AbstractUnivariateZeroMethod} <: ScanType
     parameters::Vector{NT}
@@ -138,11 +146,17 @@ score_Δχ²(lp::Real, lp_ref::Real; offset = 0.0) = -2 * (lp - lp_ref) - offset
 score_Δχ²(mode::Turing.Optimisation.ModeResult, mode_ref::Turing.Optimisation.ModeResult; offset = 0.0) = score_Δχ²(mode.lp, mode_ref.lp; offset = offset)
 """
     score_sqrtΔχ²(mode::Turing.Optimisation.ModeResult, mode_ref::Turing.Optimisation.ModeResult; offset = 0.0) -> Real
+    score_sqrtΔχ²(lp::Real, lp_ref::Real; offset = 0.0) -> Real
 
 Computes the signed square root of the Δχ² score between two mode results, with an optional offset. The sign of the result indicates whether the mode is above or below the reference mode.
 """
 function score_sqrtΔχ²(mode::Turing.Optimisation.ModeResult, mode_ref::Turing.Optimisation.ModeResult; offset = 0.0)
     Δ = score_Δχ²(mode, mode_ref)
+    return copysign(sqrt(abs(Δ)), Δ) - sqrt(offset)
+end
+
+function score_sqrtΔχ²(lp::Real, lp_ref::Real; offset = 0.0)
+    Δ = score_Δχ²(lp, lp_ref)
     return copysign(sqrt(abs(Δ)), Δ) - sqrt(offset)
 end
 
@@ -159,8 +173,13 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
     props = propertynames(first(l.parameters))
 
     # Construct output Vector
+    # Note: `M` (the `ScanPoint` mode type) isn't known ahead of time here, since it depends
+    # on whether `profile` returns a `Turing.Optimisation.ModeResult` or a bare `Real`.
+    # We therefore collect into a loosely-typed vector and narrow its eltype at the end,
+    # so that the returned vector has a concrete `ScanPoint{T, M}` eltype (as required by
+    # the `extract` methods) instead of the unbound `ScanPoint{T}` UnionAll.
     T = NamedTuple{Tuple(props), NTuple{length(props), typeof(first(first(l.parameters)))}}
-    result = Vector{ScanPoint{T}}(undef, length(l.parameters))
+    result = Vector{Any}(undef, length(l.parameters))
 
     # Pretty print a progress bar
     progress = ProgressMeter.Progress(length(l.parameters), 0.0, "Running line scan over $(props[2]) for each $(props[1])...")
@@ -199,5 +218,5 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
     end
     finish!(progress)
 
-    return result
+    return identity.(result)
 end

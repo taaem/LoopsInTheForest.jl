@@ -1,0 +1,10 @@
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+FastInterpolations = "9ea80cae-fc13-4c00-8066-6eaedb12f34b"
+LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+LoopsInTheForest = "56fd174c-46f1-46dd-9f1b-6bff4023ee98"
+MathTeXEngine = "0a4f8689-d25c-4efe-a92b-7142dfc1aa53"
+
+[compat]
+Documenter = "1"

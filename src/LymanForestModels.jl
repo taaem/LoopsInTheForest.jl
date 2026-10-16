@@ -1,14 +1,15 @@
 """
     default_prior()
 
-Return a NamedTuple of default priors for all model parameters, including bias, metal and hcd parameters
+Return the default `NamedTuple` prior for all model parameters (bias, metals, and HCDs combined).
 """
 default_prior() = merge(default_prior(LymanBiasParameters), default_prior(MetalContaminants), default_prior(HCDContaminants))
 
 """
     default_prior(::Type{<:ModelParameters})
 
-Return a NamedTuple of default priors for the given model parameters type.
+Return the default `NamedTuple` prior for a given `ModelParameters` subtype
+(`LymanBiasParameters`, `MetalContaminants`, or `HCDContaminants`).
 """
 default_prior(T::Type{<:ModelParameters}) = @error "Default priors not implemented for $T"
 default_prior(::Type{<:LymanBiasParameters}) = (;
@@ -44,17 +45,17 @@ default_prior(::Type{<:HCDContaminants}) = (;
 )
 
 """
-    generate_model_params(::M) where {M <: ModelParameters}
+    generate_model_params(params::ModelParameters)
 
-Generate a NamedTuple of model parameters from the given model parameters.
-This takes care of converting the parameters to the correct form for the model, e.g., taking logs of parameters that are modeled in log-space.
+Convert a `ModelParameters` instance (e.g. `LymanBiasParameters`) into the flat `NamedTuple`
+of Turing model parameters used by the corresponding `model_*` function (applying any log-transforms).
 """
 generate_model_params(::M) where {M <: ModelParameters} = @error "generate_model_params not implemented for $M"
 
 """
     model_bias(prior = default_prior(LymanBiasParameters))
 
-Generate a Turing model for the bias parameters, with an optional prior.
+Turing model for the bias parameters. Returns a `LymanBiasParameters`.
 """
 @model function model_bias(prior = default_prior(LymanBiasParameters))
     α_β ~ prior.α_β
@@ -79,14 +80,14 @@ generate_model_params(bias::LymanBiasParameters) = (
 """
     model_metals_off()
 
-Generate a Turing model for the metal parameters, with all parameters fixed to their off values.
+Turing model with all metal contaminant amplitudes fixed to zero (no contamination).
 """
 @model model_metals_off() = MetalContaminants()
 
 """
-    model_metals(prior = default_prior(LymanBiasParameters))
+    model_metals(prior = default_prior(MetalContaminants))
 
-Generate a Turing model for the metal parameters, with an optional prior.
+Turing model for the metal contaminant parameters. Returns a `MetalContaminants`.
 """
 @model function model_metals(prior = default_prior(MetalContaminants))
     log_f_SiIII ~ prior.log_f_SiIII
@@ -126,14 +127,14 @@ end
 """
     model_hcds_off()
 
-Generate a Turing model for the metal parameters, with all parameters fixed to their off values.
+Turing model with all HCD contaminant amplitudes fixed to zero (no contamination).
 """
 @model model_hcds_off() = HCDContaminants()
 
 """
     model_hcds(prior = default_prior(HCDContaminants))
 
-Generate a Turing model for the HCD parameters, with an optional prior.
+Turing model for the HCD contaminant parameters. Returns an `HCDContaminants`.
 """
 @model function model_hcds(prior = default_prior(HCDContaminants))
     log_f_HCD_LLS ~ prior.log_f_HCD_LLS
@@ -161,7 +162,15 @@ end
 """
     LymanDataModel(zs, qs, flux𝐏, σ, Σ, F̄s)
 
-Struct to hold the data for the Lyman-α forest model, including redshifts, wavenumbers, flux power spectrum, covariance matrix, and mean flux.
+Observed data for the Lyman-α forest model.
+
+# Fields
+- `zs`: Redshifts
+- `qs`: Wave numbers (velocity units) per redshift
+- `flux𝐏`: Observed flux power spectrum
+- `σ`: Per-point uncertainties
+- `Σ`: Full covariance matrix (flattened over `zs`/`qs`)
+- `F̄s`: Mean transmitted flux per redshift
 """
 struct LymanDataModel{Z, Q, P, O, S, F}
     zs::Z
@@ -226,20 +235,20 @@ end
 """
     model_lin𝐏(lin𝐏)
 
-Generate a trivial Turing model for the linear power spectrum, with the given linear power spectrum as input.
+Trivial Turing model that just returns the given linear power spectrum `lin𝐏` (no free parameters).
 """
 @model model_lin𝐏(lin𝐏) = lin𝐏
 """
     model_1D𝐏(𝐏s)
 
-Generate a trivial Turing model for the 1D power spectrum, with the given 1D power spectrum as input.
+Trivial Turing model that just returns the given, precomputed 1D power spectrum solutions `𝐏s`.
 """
 @model model_1D𝐏(𝐏s::AbstractVector{<:OneDimProjSolution}) = 𝐏s
 """
     model_1D𝐏(model_lin𝐏, D₊s, velocity_conversion, zs)
 
-Generate a Turing model for the 1D power spectrum, given a linear power spectrum model, growth factors, velocity conversion factors, and redshifts.
-This model computes the 1D power spectrum from the linear power spectrum using one-loop SPT and projection.
+Turing model computing the 1D flux power spectrum from a linear power spectrum model `model_lin𝐏`,
+via one-loop SPT and projection, given growth factors `D₊s`, `velocity_conversion` factors, and redshifts `zs`.
 """
 @model function model_1D𝐏(model_lin𝐏, D₊s, velocity_conversion, zs)
     lin𝐏 ~ to_submodel(model_lin𝐏, false)
@@ -250,8 +259,8 @@ end
 """
     LymanFluxInput(𝐏s, bias, metals, hcds)
 
-Struct to hold the full set of parameters for the Lyman-α forest model, including the linear power spectrum, bias parameters, and nuissance parameters for contaminants.
-Mostly for convenience to pass around the model parameters as a single object.
+Convenience bundle of the full parameter set for the Lyman-α forest flux model: 1D power spectrum
+components `𝐏s`, bias parameters, and metal/HCD contaminant parameters.
 """
 struct LymanFluxInput{P, B, M, H}
     𝐏s::P
@@ -268,8 +277,9 @@ flux𝐏(data::LymanDataModel, m::LymanFluxInput; qs = data.qs) = flux𝐏(qs, d
 """
     model_flux𝐏(data::LymanDataModel, y, model_𝐏, model_bias, model_metals, model_hcds)
 
-Generate a Turing model for the 1D flux power spectrum, given a data model, observed flux power spectrum (in vectorial form),
-and models for the linear power spectrum, bias parameters, and nuissance parameters for contaminants.
+Turing model for the 1D flux power spectrum given a data model, observed flux power spectrum `y`
+(flattened to a vector), and submodels for the 1D power spectrum, bias, and contaminant parameters.
+Returns the sampled `LymanFluxInput`.
 """
 @model function model_flux𝐏(data::LymanDataModel, y, model_𝐏, model_bias, model_metals, model_hcds)
     𝐏s ~ to_submodel(model_𝐏, false)
@@ -289,8 +299,8 @@ end
 """
     model_flux𝐏(data::LymanDataModel; model_1D𝐏, model_bias = model_bias(), model_metals = model_metals(), model_hcds = model_hcds())
 
-Generate a Turing model for the 1D flux power spectrum, given a data model and models for the linear power spectrum, bias parameters, and nuissance parameters for contaminants.
-This is a convenience wrapper around `model_flux𝐏(data, y, model_𝐏, model_bias, model_metals, model_hcds)`, which automatically extracts the observed flux power spectrum from the data model and flattens it into a vector.
+Convenience wrapper around `model_flux𝐏(data, y, model_1D𝐏, model_bias, model_metals, model_hcds)` that
+extracts and flattens the observed flux power spectrum from `data` automatically.
 """
 function model_flux𝐏(
         data::LymanDataModel; model_1D𝐏, model_bias = model_bias(), model_metals = model_metals(), model_hcds = model_hcds()

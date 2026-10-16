@@ -1,0 +1,75 @@
+# Public API
+
+```@contents
+Pages = ["api.md"]
+Depth = 2:3
+```
+
+## List of Functions
+```@index
+```
+
+```@meta
+CurrentModule = LoopsInTheForest
+```
+
+## 1-Loop SPT Calculations
+```@docs
+OneLoopIntegration
+OneLoopProblem
+OneLoopBatchProblem
+OneLoopSolution
+solve(::OneLoopProblem{T}) where {T <: Real}
+solve(::OneLoopBatchProblem{T}) where {T}
+```
+
+## 1D Projection of 3D Power Spectrum
+```@docs
+OneDimProjProblem
+OneDimProjBatchProblem
+OneDimProjSolution
+solve(::OneDimProjProblem)
+solve(::OneDimProjBatchProblem)
+```
+
+## EFT and Contaminants of the 1D Flux Power Spectrum
+```@docs
+LymanBiasParameters
+MetalContaminants
+HCDContaminants
+flux𝐏_model
+flux𝐏
+```
+
+## Probabilistic Models and More
+```@docs
+LymanDataModel
+LymanFluxInput
+default_prior
+generate_model_params
+model_bias
+model_metals
+model_metals_off
+model_hcds
+model_hcds_off
+model_lin𝐏
+model_1D𝐏
+model_flux𝐏
+```
+
+## Scanning Utilities
+```@docs
+ScanPoint
+GridScan
+LineScan
+extract
+```
+
+## Various Other Things
+```@docs
+LogLogInterpolation
+fishermatrix
+latex
+lin𝐏_σ²
+lin𝐏_σ²d
+```

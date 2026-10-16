@@ -1,7 +1,8 @@
 """
     PowerLawEvolution(α, γ; zₚ = Z_PIVOT)
 
-Struct to represent a power-law evolution of a parameter with redshift.
+Power-law evolution of a parameter with redshift: `value(z) = α * ((1+z)/(1+zₚ))^γ`.
+Used internally to model the redshift dependence of bias and HCD parameters.
 """
 struct PowerLawEvolution{T <: Real, P <: Real}
     α::T
@@ -26,7 +27,10 @@ Evaluate the power-law evolution at redshift `z`.
 """
     LymanBiasParameters(; α_β = 1.0, γ_β = 0.0, α_F = 1.0, γ_F = 0.0, α_ct = 0.0, γ_ct = 0.0)
 
-Struct to hold the bias parameters for the Lyman-α forest model.
+Bias parameters for the Lyman-α forest model, each a `PowerLawEvolution` in redshift:
+- `β`: velocity gradient bias
+- `F`: overall flux amplitude
+- `ct`: EFT counterterm
 """
 struct LymanBiasParameters{B <: PowerLawEvolution, A <: PowerLawEvolution, C <: PowerLawEvolution} <: ModelParameters
     # velocity gradient bias
@@ -43,7 +47,9 @@ Base.show(io::IO, params::LymanBiasParameters) = print(io, "LymanBiasParameters(
 """
     MetalContaminants(; f_SiIII = 0.0, f_SiII = 0.0, f_SiII_SiII = 0.0, r_SiIIa = 0.0, r_SiII_SiIII = 0.0, k_SiIII = 0.0, k_SiII = 0.0, k_SiII_SiII = 0.0)
 
-Struct to hold metal contaminant parameters for the Lyman-α forest model.
+Metal-line contaminant parameters for the Lyman-α forest model: `f_*` are amplitude scalings, `r_*` are
+optically-thin deviation ratios, and `k_*` are scale-dependent decorrelation scales. Used by the
+callable `(metals::MetalContaminants)(k, F̄; ...)` correction (Chaves-Montero et al. 2026, arXiv:2601.21432).
 """
 struct MetalContaminants{T <: Real} <: ModelParameters
     f_SiIII::T; f_SiII::T; f_SiII_SiII::T; r_SiIIa::T
@@ -152,7 +158,8 @@ const HCD_TEMPLATES = (;
 """
     HCDContaminants(; LLS = 0.0, subDLA = 0.0, smallDLA = 0.0, largeDLA = 0.0)
 
-Struct to hold high column density (HCD) contaminant parameters for the Lyman-α forest model.
+High column density (HCD) contaminant amplitudes for the Lyman-α forest model, one per absorber class
+(Lyman limit systems, sub-/small-/large damped Lyα systems), following the templates of Rogers et al. (2018).
 """
 struct HCDContaminants{T <: Real} <: ModelParameters
     LLS::T; subDLA::T; smallDLA::T; largeDLA::T
@@ -199,7 +206,10 @@ end
 """
     flux𝐏_model(z, F̄, 𝐏, bias::LymanBiasParameters, metals::MetalContaminants, hcds::HCDContaminants)
 
-Compute the Lyα forest 1D power spectrum model for a given redshift `z`, mean flux `F̄`, 1D power spectrum components `𝐏`, bias parameters, metal contaminants, and HCD contaminants.
+Build the Lyα forest 1D flux power spectrum model at redshift `z`, given mean flux `F̄`, 1D power
+spectrum components `𝐏`, bias parameters, metal contaminants, and HCD contaminants.
+
+Returns a function `k -> flux power spectrum value at k`.
 """
 function flux𝐏_model(z, F̄, 𝐏, bias::LymanBiasParameters, metals::MetalContaminants, hcds::HCDContaminants)
     β = bias.β(z)
@@ -219,7 +229,7 @@ function flux𝐏_model(z, F̄, 𝐏, bias::LymanBiasParameters, metals::MetalCo
 end
 
 """
-    flux𝐏(ks, zs, F̄s, 𝐏s; bias = LymanBiasParameters(), metals = MetalContaminants(), hcds = HCDContaminants())
+    flux𝐏(ks, zs, F̄s, 𝐏s, bias = LymanBiasParameters(), metals = MetalContaminants(), hcds = HCDContaminants())
 
 Compute the Lyα forest 1D power spectrum for a collection of wave numbers `ks`, redshifts `zs`, mean fluxes `F̄s`, and 1D power spectrum components `𝐏s`, with optional bias parameters,
 metal contaminants, and HCD contaminants.

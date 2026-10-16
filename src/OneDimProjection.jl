@@ -132,7 +132,7 @@ function Base.show(io::IO, ::MIME"text/plain", prob::OneDimProjBatchProblem)
 end
 
 """
-    OneDimProjSolution{T, P}
+    OneDimProjSolution{I, P <: OneDimProjBatchProblem}
 
 Solution container for batch 1D projection integrals.
 

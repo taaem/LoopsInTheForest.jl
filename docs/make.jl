@@ -15,7 +15,7 @@ makedocs(;
     format = Documenter.HTML(;
         canonical = "https://klocke.science/projects/LoopsInTheForest.jl",
         edit_link = "main",
-        assets = String[],
+        assets = ["assets/favicon.ico"],
     ),
     pages = [
         "Home" => "index.md",

@@ -4,15 +4,17 @@
 Run a profile likelihood scan for the given `params` of the linear power spectrum model `model_lin𝐏` and the data `data`.
 The `fixed_params` argument allows you to fix certain parameters during the optimization, while `initial_params` provides initial guesses for the optimization.
 The `estimator` and `solver` arguments specify the optimization method and solver to use. The `prior` argument allows you to specify a prior distribution for the parameters.
+The `Ps1Dcache` argument can be used to provide a cached 1D power spectrum for efficiency.
 The `model_1D𝐏_args` argument needs to be used to pass additional arguments to the 1D power spectrum model such as `LymanRedshiftMapping`. Additional keyword arguments can be passed to the optimization routine, such as `maxiters`.
 """
 function profile(
         data::LymanDataModel, model_lin𝐏, params; fixed_params::NamedTuple = (;),
         initial_params::NamedTuple = (;), estimator = MAP(), solver = LBFGS(),
-        prior = default_prior(), model_1D𝐏_args, kwargs...
+        prior = default_prior(), model_1D𝐏_args, 𝐏s1Dcache = missing,
+        kwargs...
     )
     # Compute the projected 1D power spectrum at 1-loop order for the given linear power spectrum parameters
-    𝐏s1D = model_1D𝐏(model_lin𝐏 | params, model_1D𝐏_args...)()
+    𝐏s1D = ismissing(𝐏s1Dcache) ? model_1D𝐏(model_lin𝐏 | params, model_1D𝐏_args...)() : 𝐏s1Dcache
 
     # Construct the full model with the computed 1D power spectrum and the specified prior, while fixing any parameters specified in `fixed_params`
     m = model_flux𝐏(
@@ -75,23 +77,27 @@ slim(sp::ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}) = ScanPoint(
 
 Extracts the parameters and modes from a collection of `ScanPoint` objects, returning a tuple of parameter values and mode results. This is mostly useful for plotting.
 """
-extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) = (first.(getproperty.(sps, :param)), last.(getproperty.(sps, :param)), getproperty.(getproperty.(sps, :mode), :lp))
-extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) = (first.(getproperty.(sps, :param))[1, :], last.(getproperty.(sps, :param))[:, 1], getproperty.(getproperty.(sps, :mode), :lp))
+extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) = (first.(getproperty.(sps, :param)), getindex.(getproperty.(sps, :param), 2), getproperty.(getproperty.(sps, :mode), :lp))
+extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Turing.Optimisation.ModeResult}}) = (first.(getproperty.(sps, :param))[:, 1], getindex.(getproperty.(sps, :param), 2)[1, :], getproperty.(getproperty.(sps, :mode), :lp))
 extract(sps::AbstractVector{<:ScanPoint{<:NamedTuple, <:Real}}) = (first.(getproperty.(sps, :param)), last.(getproperty.(sps, :param)), getproperty.(sps, :mode))
-extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Real}}) = (first.(getproperty.(sps, :param))[1, :], last.(getproperty.(sps, :param))[:, 1], getproperty.(sps, :mode))
+extract(sps::AbstractMatrix{<:ScanPoint{<:NamedTuple, <:Real}}) = (first.(getproperty.(sps, :param))[:, 1], last.(getproperty.(sps, :param))[1, :], getproperty.(sps, :mode))
 
 """
     GridScan{NT}
 
 A struct to hold the parameters for a grid scan, where `NT` is a NamedTuple. The `parameters` field is a matrix of NamedTuples representing the grid of parameter values to scan over.
+Includes a cache for storing computed 1D power spectra to avoid redundant calculations during the scan. Note that the cache might give the wrong result if `model_lin𝐏` changes.
 
 Call as `(g::GridScan)(data::LymanDataModel, model_lin𝐏; kwargs...)` to run the scan, returning a `Matrix` of `ScanPoint`s.
 """
-struct GridScan{NT <: NamedTuple} <: ScanType
-    parameters::Matrix{NT}
+struct GridScan{NT <: NamedTuple, N} <: ScanType
+    parameters::Array{NT, N}
+    cache::Dict{Any, Array{Any, N}}
 end
 
-Base.show(io::IO, g::GridScan) = print(io, "GridScan(parameters=$(propertynames(first(g.parameters)))")
+GridScan(parameters::Array{NT, N}) where {NT, N} = GridScan(parameters, Dict{Any, Array{Any, N}}())
+
+Base.show(io::IO, g::GridScan) = print(io, "GridScan(parameters=$(propertynames(first(g.parameters))), cachesize=$(length(g.cache)))")
 
 """
     (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; kwargs...) where {NT <: NamedTuple}
@@ -99,24 +105,32 @@ Base.show(io::IO, g::GridScan) = print(io, "GridScan(parameters=$(propertynames(
 Run a grid scan over the parameters specified in `g.parameters` for the given `data` and `model_lin𝐏`. The results are returned as a vector of `ScanPoint` objects,
 where each `ScanPoint` contains the parameter values and the corresponding mode result from profiling the log-likelihood or log-posterior.
 """
-function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; kwargs...) where {NT <: NamedTuple}
+function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; model_1D𝐏_args = (missing, missing), kwargs...) where {NT <: NamedTuple}
     # Pre-allocate output
     result = similar(g.parameters, ScanPoint{NT})
+
+    # one cache slot per grid point, per (redshifts, 1D arguments)
+    key = (data.zs, model_1D𝐏_args)
+    store = get!(() -> Array{Any}(missing, size(g.parameters)), g.cache, key)
 
     # Pretty print a progress bar
     progress = Progress(length(g.parameters), 0.0, "Running grid scan over $(propertynames(first(g.parameters)))...")
     update!(progress, 0) # Needed to make the progressbar show up immeaditely
 
     Threads.@threads for (i, p) in collect(enumerate(g.parameters))
+        # Populate cache
+        if ismissing(store[i])
+            store[i] = model_1D𝐏(model_lin𝐏 | p, model_1D𝐏_args..., data.zs)()
+        end
         # Profile the log-likelihood or log-posterior for the current parameter set
-        mode = profile(data, model_lin𝐏, p; kwargs...)
+        mode = profile(data, model_lin𝐏, p; 𝐏s1Dcache = store[i], kwargs...)
         # Store the result in the output array
         result[i] = ScanPoint(p, mode)
         next!(progress)
     end
     finish!(progress)
 
-    return result
+    return identity.(result)
 end
 
 """
@@ -214,6 +228,72 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
 
         # Store the result in the output array
         result[i] = ScanPoint(NamedTuple(zip(props, [slice, crossing])), mode)
+        next!(progress)
+    end
+    finish!(progress)
+
+    return identity.(result)
+end
+
+"""
+    WDMConstraintGridScan{NT, C}
+
+A struct to hold the parameters for a grid scan with WDM constraints, where `NT` is a NamedTuple of the parameters and `C` is a Tuple of constraints.
+The `parameters` field is a matrix of NamedTuples representing the grid of parameter values to scan over, and the `constraints` field is a Tuple of constraints to apply to each parameter set.
+Call as `(g::WDMConstraintGridScan)(T²; kwargs...)` to run the scan, returning a `Matrix` of `ExclusionPoint`s.
+"""
+struct WDMConstraintGridScan{NT <: NamedTuple, N, C <: Tuple} <: ScanType
+    parameters::Array{NT, N}
+    constraints::C
+end
+
+WDMConstraintGridScan(g::GridScan, constraints...) = WDMConstraintGridScan(g.parameters, constraints)
+WDMConstraintGridScan(parameters::Array{<:NamedTuple}, constraints...) = WDMConstraintGridScan(parameters, constraints)
+
+Base.show(io::IO, g::WDMConstraintGridScan) = print(io, "WDMConstraintGridScan(parameters=$(propertynames(first(g.parameters))), constraints=$(nameof.(typeof.(g.constraints))))")
+
+"""
+    ExclusionPoint{NT, E}
+
+A single point in a WDM constraint grid scan.
+
+# Fields
+- `param::NT`: NamedTuple of the scanned parameter values
+- `exclusions::E`: A tuple of `LymanWDMExclusion` objects corresponding to the constraints applied to the parameter set
+"""
+struct ExclusionPoint{NT <: NamedTuple, E <: Tuple}
+    param::NT
+    exclusions::E
+end
+
+Base.show(io::IO, ep::ExclusionPoint{<:NamedTuple, <:Tuple}) = print(io, "ExclusionPoint(param=$(ep.param), exclusions=$(ep.exclusions))")
+
+"""
+    extract(eps::AbstractMatrix{ExclusionPoint}) -> (firstvals, lastvals, isexcluded)
+
+Extracts the parameters and exclusion results from a collection of `ExclusionPoint` objects, returning a tuple of parameter values and a boolean array indicating whether each point is excluded by the constraints. This is mostly useful for plotting.
+"""
+extract(eps::AbstractMatrix{<:ExclusionPoint}; selector = all) = (first.(getproperty.(eps, :param))[:, 1], getindex.(getproperty.(eps, :param), 2)[1, :], map(e -> selector(getproperty.(e, :isexcluded)), (getproperty.(eps, :exclusions))))
+
+"""
+    (g::WDMConstraintGridScan{NT})(model_T²; kwargs...) where {NT}
+
+Run a WDM constraint grid scan over the parameters specified in `g.parameters` for the given `model_T²`. The results are returned as a vector of `ExclusionPoint` objects,
+where each `ExclusionPoint` contains the parameter values and the corresponding exclusions from the constraints applied to the parameter set. Additional keyword arguments can be passed to the constraint evaluation, see [`constraint`].
+"""
+function (g::WDMConstraintGridScan{NT})(model_T²; kwargs...) where {NT}
+    # Pre-allocate output
+    result = similar(g.parameters, ExclusionPoint{NT})
+
+    # Pretty print a progress bar
+    progress = Progress(length(g.parameters), 0.0, "Running WDM constraints grid scan over $(propertynames(first(g.parameters)))...")
+    update!(progress, 0) # Needed to make the progressbar show up immeaditely
+
+    Threads.@threads for (i, p) in collect(enumerate(g.parameters))
+        # Calculate the exlusion for each constraint in the tuple
+        exclusions = map(c -> constraint(c; T² = (model_T² | p)(), kwargs...), g.constraints)
+        # Store the result in the output array
+        result[i] = ExclusionPoint(p, exclusions)
         next!(progress)
     end
     finish!(progress)

@@ -4,6 +4,7 @@ module LoopsInTheForest
 using ArraysOfArrays
 using CommonSolve
 using ComponentArrays
+using CurveFit
 using FastInterpolations
 using ForwardDiff
 using HCubature
@@ -53,9 +54,11 @@ export LymanOneLoopProjectionSettings, LymanRedshiftMapping, LymanDataModel, Lym
 
 # Lyman-α constraints from WDM bounds
 include("LymanWDMConstraints.jl")
+export HalfModeConstraint, LymanWDMConstraintType, LymanWDMExclusion, calibrate, constraint,
+    δAConstraint
 
 # Scanning of parameter space
 include("ParameterScan.jl")
-export GridScan, LineScan, ScanPoint, extract
+export GridScan, LineScan, ScanPoint, WDMConstraintGridScan, extract
 
 end # module LoopsInTheForest

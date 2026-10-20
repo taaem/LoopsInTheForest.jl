@@ -64,11 +64,21 @@ model_1D𝐏
 model_flux𝐏
 ```
 
+## WDM Constraints
+```@docs
+HalfModeConstraint
+δAConstraint
+calibrate
+constraint
+```
+
 ## Scanning Utilities
 ```@docs
 ScanPoint
+LymanWDMExclusion
 GridScan
 LineScan
+WDMConstraintGridScan
 extract
 ```
 

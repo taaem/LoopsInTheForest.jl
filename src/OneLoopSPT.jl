@@ -73,7 +73,7 @@ Single k-mode one-loop calculation problem.
 - `k::T`: External wave number (h/Mpc)
 - `ps::PS`: Linear matter power spectrum P_L(k)
 - `model::M`: Model type (e.g. `SPTδδ`, `SPTδθ`, `SPTθθ`)
-- `diagram::D`: Diagram contribution (P13μ, P22μ, or CombinedD)
+- `diagram::D`: Diagram contribution (`CombinedIRSafeD`, `P13μ`, `P22μ?`, or `CombinedD`)
 - `settings::O`: Integration settings
 
 # Type Parameters
@@ -128,11 +128,11 @@ Construct a single-mode one-loop problem.
 - `ps`: Linear power spectrum P_L(k)
 
 # Keyword Arguments
-- `diagram`: Diagram type (default: `CombinedD`)
+- `diagram`: Diagram type (default: `CombinedIRSafeD`)
 - `settings`: Integration settings (default: `OneLoopIntegration()`)
 """
 function OneLoopProblem(
-        k, model, ps; diagram = CombinedD, settings = OneLoopIntegration{Float64}()
+        k, model, ps; diagram = CombinedIRSafeD, settings = OneLoopIntegration{Float64}()
     )
     T = eltype(ps.y)
 
@@ -201,17 +201,19 @@ end
 
 Construct a batch SPT problem for multiple k-modes, models, and power spectra.
 
+Note: Only `CombinedIRSafeD` is probably safe for power spectra that have features.
+
 # Arguments
 - `ks`: Wave numbers
 - `models`: Model type(s) (e.g. `SPTδδ`, or `(SPTδδ, SPTδθ, SPTθθ)`)
 - `pss`: Linear power spectrum/spectra
 
 # Keyword Arguments
-- `diagrams`: Diagrams to compute (default: `(P13μ, P22μ)`)
+- `diagrams`: Diagrams to compute (default: `(CombinedIRSafeD,)`)
 - `settings`: Integration settings (default: `OneLoopIntegration{T}()`)
 """
 function OneLoopBatchProblem(
-        ks, models, pss; diagrams = (P13μ, P22μ), settings = OneLoopIntegration{Float64}()
+        ks, models, pss; diagrams = (CombinedIRSafeD,), settings = OneLoopIntegration{Float64}()
     )
     # Ensure vector inputs
     pss = _vec(pss)
@@ -748,12 +750,11 @@ Parallelizes over all `(ps, model, k, diagram)` combinations using multithreadin
 # Notes
 - Uses `Threads.@threads` for parallelization across all task combinations
 - Diagrams are summed after integration
-- Integrator recommendations for diagram splitting:
-  - `CubatureJLh`: split diagrams separately (default)
-  - `CubaSUAVE`: combined diagrams
-  - `CubaVEGAS`: combined diagrams
 """
-function CommonSolve.solve(prob::OneLoopBatchProblem{T}; kwargs...) where {T}
+function CommonSolve.solve(
+        prob::OneLoopBatchProblem{T};
+        kwargs...
+    ) where {T}
 
     # Pre-allocate result array: [ps_function, model, k, diagram]
     result_per_diag = zeros(
@@ -803,17 +804,11 @@ function CommonSolve.solve(prob::OneLoopBatchProblem{T}; kwargs...) where {T}
     # Sum over diagram dimension
     result = dropdims(sum(result_per_diag; dims = 4); dims = 4) # [ps_function, model, k]
 
-    # Mask outliers where the integrator has missed the k=q singularity in the P22 integral mostly
-    mask = [hampel_filter_mask(result[i_ps, i_mod, :]; window = 3, threshold = 2.0) for i_ps in 1:n_ps, i_mod in 1:n_mod]
-    total_bad = sum(sum(.~mask[i_ps, i_mod]) for i_ps in 1:n_ps for i_mod in 1:n_mod)
-    @debug "$total_bad failed integrations"
-    total_bad / n_k > 0.1 && @warn "[OneLoopSPT] $total_bad ($(round(total_bad / n_k * 100; sigdigits = 3))%) failed integrations; consider tightening the tolerances/increase the grid points."
-
     # Create interpolations over k for each (ps_func, model) combination
     itps = [
         cubic_interp(
-                @view(prob.ks[mask[i_ps, i_mod]]),
-                @view(result[i_ps, i_mod, mask[i_ps, i_mod]]);
+                prob.ks,
+                @view(result[i_ps, i_mod, :]);
                 extrap = Extrap(:extend)
             ) for i_ps in 1:n_ps, i_mod in 1:n_mod
     ]

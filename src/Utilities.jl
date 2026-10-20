@@ -96,31 +96,6 @@ function lin𝐏_σ²d(
 end
 
 # ============================================================================ #
-# Power Spectrum Rescaling
-# ============================================================================ #
-
-"""
-    ps_rescaled(ps, z; D₊, power)
-
-Rescale power spectrum to redshift z using growth factor.
-
-# Arguments
-- `ps::PowerSpectrum`: Linear power spectrum at z=0
-- `z`: Target redshift
-
-# Keyword Arguments
-- `D₊`: Growth factor function (default: `D₊_EdS`)
-- `power`: Exponent for growth factor (default: 2 for P(k) ∝ D₊²)
-
-# Returns
-Rescaled power spectrum P(k,z) = D₊(z)^power × P_L(k,0).
-"""
-function ps_rescaled(ps, z; D₊::Function = D₊_EdS, power::Int = 2)
-    D_pow = D₊(z)^power
-    return isone(D_pow) ? ps : (k) -> D_pow * ps(k)
-end
-
-# ============================================================================ #
 # Integration Domain Setup
 # ============================================================================ #
 
@@ -168,30 +143,6 @@ function integration_domains(
             return (([log10(qmin)], [log10(k - ϵ)]), ([log10(k + ϵ)], [log10(qmax)]))
         end
     end
-end
-
-
-"""
-    hampel_filter_mask(data; window = 5, threshold = 2.5)
-
-Hampel filter based outlier detection. Returns the mask of outliers.
-"""
-function hampel_filter_mask(data; window = 5, threshold = 2.5)
-    N = length(data)
-    good_mask = trues(N)
-    halfwin = (window - 1) ÷ 2
-
-    # Skip edges, process interior
-    for i in (halfwin + 1):(N - halfwin)
-        # View avoids copy
-        local_data = @view data[(i - halfwin):(i + halfwin)]
-        m = median(local_data)
-        md = mad(local_data, normalize = false)  # consistent scale
-
-        good_mask[i] = abs(data[i] - m) ≤ threshold * md
-    end
-
-    return good_mask
 end
 
 """

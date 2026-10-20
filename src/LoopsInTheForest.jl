@@ -24,7 +24,8 @@ using ProgressMeter
 @reexport using SciMLBase
 
 include("Globals.jl")
-export CombinedD, CombinedIRSafeD, P13, P13μ, P22μ, SPTδδ, SPTδθ, SPTθθ, δδ, δθ, θθ
+export CombinedD, CombinedIRSafeD, P13, P13μ, P22μ, SPTδδ,
+    SPTδθ, SPTθθ, δδ, δθ, θθ, CombinedDiag, CombinedIRSafeDiag, P13Diag, P13µDiag, P22µDiag
 
 include("OneLoopSPT.jl")
 export OneLoopBatchProblem, OneLoopIntegration, OneLoopProblem, OneLoopSolution
@@ -46,7 +47,7 @@ export HCDContaminants, LymanBiasParameters, MetalContaminants, flux𝐏, flux�
 
 # DynamicPPL models, priors and likelihood evaluations
 include("LymanForestModels.jl")
-export LymanDataModel, LymanFluxInput, default_prior, generate_model_params,
+export LymanOneLoopProjectionSettings, LymanRedshiftMapping, LymanDataModel, LymanFluxInput, default_prior, generate_model_params,
     model_1D𝐏, model_bias, model_flux𝐏, model_hcds, model_hcds_off, model_lin𝐏,
     model_metals, model_metals_off
 

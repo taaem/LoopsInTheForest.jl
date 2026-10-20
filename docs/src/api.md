@@ -19,6 +19,11 @@ OneLoopIntegration
 OneLoopProblem
 OneLoopBatchProblem
 OneLoopSolution
+CombinedIRSafeDiag
+CombinedDiag
+P13Diag
+P13μDiag
+P22μDiag
 solve(::OneLoopProblem{T}) where {T <: Real}
 solve(::OneLoopBatchProblem{T}) where {T}
 ```
@@ -43,6 +48,8 @@ flux𝐏
 
 ## Probabilistic Models and More
 ```@docs
+LymanOneLoopProjectionSettings
+LymanRedshiftMapping
 LymanDataModel
 LymanFluxInput
 default_prior

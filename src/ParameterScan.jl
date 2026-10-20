@@ -4,15 +4,15 @@
 Run a profile likelihood scan for the given `params` of the linear power spectrum model `model_lin𝐏` and the data `data`.
 The `fixed_params` argument allows you to fix certain parameters during the optimization, while `initial_params` provides initial guesses for the optimization.
 The `estimator` and `solver` arguments specify the optimization method and solver to use. The `prior` argument allows you to specify a prior distribution for the parameters.
-The `model_1D𝐏_args` argument can be used to pass additional arguments to the 1D power spectrum model. Additional keyword arguments can be passed to the optimization routine, such as `maxiters`.
+The `model_1D𝐏_args` argument needs to be used to pass additional arguments to the 1D power spectrum model such as `LymanRedshiftMapping`. Additional keyword arguments can be passed to the optimization routine, such as `maxiters`.
 """
 function profile(
         data::LymanDataModel, model_lin𝐏, params; fixed_params::NamedTuple = (;),
         initial_params::NamedTuple = (;), estimator = MAP(), solver = LBFGS(),
-        prior = default_prior(), model_1D𝐏_args = (missing, missing), kwargs...
+        prior = default_prior(), model_1D𝐏_args, kwargs...
     )
     # Compute the projected 1D power spectrum at 1-loop order for the given linear power spectrum parameters
-    𝐏s1D = model_1D𝐏(model_lin𝐏 | params, model_1D𝐏_args..., data.zs)()
+    𝐏s1D = model_1D𝐏(model_lin𝐏 | params, model_1D𝐏_args...)()
 
     # Construct the full model with the computed 1D power spectrum and the specified prior, while fixing any parameters specified in `fixed_params`
     m = model_flux𝐏(
@@ -197,7 +197,7 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
         mode_ending = profile(data, model_lin𝐏, NamedTuple(zip(props, [slice, ending])); kwargs...)
 
         if l.score(mode_ending, mode_beginning) < 0
-            @warn "Threshold not crossed for $p, returning the endpoint"
+            @debug "Threshold not crossed for $p, returning the endpoint"
             result[i] = ScanPoint(NamedTuple(zip(props, [slice, ending])), mode_ending)
             next!(progress)
             continue

@@ -9,7 +9,7 @@ const DEFAULT_Q_MIN = 1.0e-4
 const DEFAULT_Q_MAX = 100
 
 """Default relative tolerance for numerical integration."""
-const DEFAULT_ϵ_REL = 1.0e-4
+const DEFAULT_ϵ_REL = 1.0e-5
 
 """Default absolute tolerance for numerical integration."""
 const DEFAULT_ϵ_ABS = 1.0e-10
@@ -21,19 +21,44 @@ const DEFAULT_ϵ_ABS = 1.0e-10
 """Abstract base type for perturbation theory diagrams."""
 abstract type AbstractDiagram end
 
-"""One-loop P13 diagram (angle-dependent, not μ-integrated)."""
+"""
+    P13µDiag
+
+One-loop P13 diagram (angle-dependent, not μ-integrated).
+"""
 struct P13µDiag <: AbstractDiagram end
 
-"""One-loop P13 diagram (μ-integrated, IR-safe)."""
+"""
+    P13Diag
+
+One-loop P13 diagram (μ-integrated, IR-safe).
+"""
 struct P13Diag <: AbstractDiagram end
 
-"""One-loop P22 diagram (angle-dependent, not μ-integrated)."""
+"""
+    P22µDiag
+
+One-loop P22 diagram (angle-dependent, not μ-integrated).
+
+Note: Results for non-standard cosmologies may be inaccurate due to numerical issues.
+"""
 struct P22µDiag <: AbstractDiagram end
 
-"""Combined P13 + P22 (angle-dependent, not μ-integrated) diagram for full one-loop calculation."""
+"""
+    CombinedDiag
+
+Combined P13 + P22 (angle-dependent, not μ-integrated) diagram for full one-loop calculation.
+
+Note: Results for non-standard cosmologies may be inaccurate due to numerical issues.
+"""
 struct CombinedDiag <: AbstractDiagram end
 
-"""IR-Safe Combined P13 + P22 (angle-dependent, not μ-integrated) diagram for full one-loop calculation."""
+"""
+    CombinedIRSafeDiag
+
+IR-Safe Combined P13 + P22 (angle-dependent, not μ-integrated) diagram for full one-loop calculation.
+The default and (probably) safe choice for most applications.
+"""
 struct CombinedIRSafeDiag <: AbstractDiagram end
 
 # Diagram instances
@@ -137,19 +162,3 @@ Ensure input is a tuple (internal utility).
 _tuple(x::Tuple) = x
 _tuple(x::AbstractArray) = tuple(x...)
 _tuple(x) = (x,)
-
-"""
-    D₊_EdS(z)
-
-Einstein-de Sitter growth factor D₊(z) = 1/(1+z).
-
-# Arguments
-- `z`: Redshift
-
-# Returns
-Linear growth factor normalized to unity at z=0.
-
-# Note
-For non-EdS cosmologies, provide custom growth factor to problem constructors.
-"""
-@inline D₊_EdS(z) = inv(1 + z)

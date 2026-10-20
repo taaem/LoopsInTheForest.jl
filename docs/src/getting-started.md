@@ -52,7 +52,7 @@ ps = LogLogInterpolation(ks, pk; extrap = Extrap(:extend))
 ### A single k-mode
 
 Construct a [`OneLoopProblem`](@ref) for one wave number `k` and [`solve`](@ref) it. By default this
-computes the combined (P13 + P22) one-loop correction for the density-density (`SPTδδ`) correlation:
+computes the combined (P13 + P22) one-loop correction using the IR-safe integrand for the density-density (`SPTδδ`) correlation:
 
 ```@example code
 prob = OneLoopProblem(0.1, SPTδδ, ps)
@@ -60,7 +60,7 @@ retcode, p1loop = solve(prob)
 ```
 
 Other correlations (`SPTδθ`, `SPTθθ`) can be selected via the `model` argument, and the diagram to
-compute (`P13μ`, `P22μ`, or `CombinedD`) via the `diagram` keyword.
+compute (`CombinedIRSafeD`, `P13μ`, `P22μ`, or `CombinedD`) via the `diagram` keyword.
 
 ### Many k-modes and models at once
 
@@ -91,7 +91,7 @@ using CairoMakie, LaTeXStrings, FastInterpolations
 
 sol_P13 = solve(OneLoopBatchProblem(ks_eval, (SPTδδ,), ps; diagrams = (P13μ,)))
 sol_P22 = solve(OneLoopBatchProblem(ks_eval, (SPTδδ,), ps; diagrams = (P22μ,)))
-p1loop = sol_P13.u[1, 1].(ks_eval) .+ sol_P22.u[1, 1].(ks_eval)
+p1loop = sol.u[1, 1].(ks_eval)
 
 f = Figure()
 ax = Axis(f[1, 1]; xscale = log10, yscale = log10, xlabel = L"k\quad[h/\mathrm{Mpc}]", ylabel = L"P(k)")

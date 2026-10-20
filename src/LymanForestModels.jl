@@ -1,4 +1,74 @@
 """
+    LymanOneLoopProjectionSettings{K, O, NT1, NT2}
+
+Data structure to hold settings for one-loop calculation and projection calculations in Lyman-alpha forest modeling.
+
+# Fields
+- `k1dmax::K`: Maximum wavenumber for 1D projection (default: 20.0)
+- `kfilter::K`: Gaussian filter scale (default: 18.0)
+- `ks3d::Vector{K}`: 3D wavenumber grid, these are the wavenumbers in for which the loops are solved (default: log-spaced from 0.1 to 40.0 with 200 points)
+- `ks1d::Vector{K}`: 1D wavenumber grid, this is just to provide a fine interpolation for the 1D projection (default: log-spaced from 0.1 to 40.0 with 1000 points)
+- `models`: Tuple of model types to compute (default: `(SPTδδ, SPTδθ, SPTθθ)`)
+- `settings_1loop::O`: Settings for one-loop integration (default: `OneLoopIntegration{Float64}()`)
+- `kwargs_1loop::NT1`: Keyword arguments for one-loop integration (default: `(; reltol = 1.0e-5)`)
+- `kwargs_1dproj::NT2`: Keyword arguments for 1D projection (default: `(; reltol = 1.0e-4)`)
+"""
+Base.@kwdef struct LymanOneLoopProjectionSettings{K <: Real, O, NT1, NT2}
+    k1dmax::K = 20.0
+    kfilter::K = 18.0
+    ks3d::Vector{K} = collect(logrange(1.0e-1, 40.0, 200))
+    ks1d::Vector{K} = collect(logrange(1.0e-1, 40.0, 1000))
+    models = (SPTδδ, SPTδθ, SPTθθ)
+    settings_1loop::O = OneLoopIntegration{Float64}()
+    kwargs_1loop::NT1 = (; reltol = 1.0e-5)
+    kwargs_1dproj::NT2 = (; reltol = 1.0e-4)
+end
+
+Base.show(io::IO, settings::LymanOneLoopProjectionSettings) = print(io, "LymanOneLoopProjectionSettings(k1dmax=$(settings.k1dmax), kfilter=$(settings.kfilter), ks3d=$(length(settings.ks3d)) points, ks1d=$(length(settings.ks1d)) points, models=$(settings.models), settingsoneloop=$(settings.settingsoneloop), kwargs_1loop=$(settings.kwargs_1loop), kwargs_1dproj=$(settings.kwargs_1dproj))")
+
+
+"""
+    LymanRedshiftMapping
+
+Data structure to hold redshift-dependent quantities for Lyman-alpha forest modeling.
+This enables shifting the matter power spectrum to higher redshifts and converting between comoving and velocity units.
+
+# Fields:
+- `zs::Vector{T}`: Redshift grid
+- `velocity_conversions::Vector{T}`: Conversion factors from comoving to velocity units
+- `growth_factors::Vector{T}`: Growth factors at each redshift
+"""
+struct LymanRedshiftMapping{T}
+    zs::Vector{T}
+    velocity_conversions::Vector{T}
+    growth_factors::Vector{T}
+end
+
+"""
+    LymanRedshiftMapping(zs, Hs, growth_factors, h; unit_h = true)
+
+Construct a `LymanRedshiftMapping` from redshifts, Hubble parameters, and growth factors.
+The `velocity_conversions` are computed from the Hubble parameters and redshifts, optionally scaled by the dimensionless Hubble parameter `h`.
+"""
+function LymanRedshiftMapping(zs::AbstractVector, Hs::AbstractVector, growth_factors::AbstractVector, h::Real; unit_h::Bool = true)
+    if length(zs) != length(Hs) || length(zs) != length(growth_factors)
+        throw(ArgumentError("Input vectors zs, Hs, and growth_factors must have the same length."))
+    end
+
+    velocity_conversions = if unit_h
+        # vector of conversion factors for each redshift, in units of km/s per (h/Mpc)
+        Hs ./ (1 .+ zs) / h  # in km/s
+    else
+        # vector of conversion factors for each redshift, in units of km/s per (1/Mpc)
+        Hs ./ (1 .+ zs)  # in km/s
+    end
+
+    return LymanRedshiftMapping(zs, velocity_conversions, growth_factors)
+end
+
+Base.show(io::IO, lrm::LymanRedshiftMapping) = print(io, "LymanRedshiftMapping(zs=$(length(lrm.zs)))")
+
+"""
     default_prior()
 
 Return the default `NamedTuple` prior for all model parameters (bias, metals, and HCDs combined).
@@ -185,51 +255,46 @@ LymanDataModel(old::LymanDataModel; zs = old.zs, qs = old.qs, flux𝐏 = old.flu
 Base.show(io::IO, data::LymanDataModel) = print(io, "LymanDataModel(zs = ", data.zs, ", length = ", size(data.Σ, 1), ")")
 
 
-# Helper for the 1D projection
-function project(ps3dvel, qs1d, velocity_conversion, zs; k1dmax = 20, kfilter = 18, reltol = 1.0e-4, initdiv = 12)
+# Helper functions for the oneloop and projection calculations
+function _stage_solve3D(pslin, settings::LymanOneLoopProjectionSettings)
+    sol = solve(OneLoopBatchProblem(settings.ks3d, settings.models, pslin; settings = settings.settings_1loop); settings.kwargs_1loop...)
+    return sol.u
+end
+
+function _stage_to_velocity_at_redshift(pslin, qs1d, ps3d, lrm::LymanRedshiftMapping, settings::LymanOneLoopProjectionSettings)
     return [
-        let
-                prob = OneDimProjBatchProblem(
-                    qs1d[:, i],
-                    ps3dvel[:, i];
-                    filterscale = kfilter / velocity_conversion[i],
-                    qmax = k1dmax / velocity_conversion[i],
-                )
-                solve(prob; reltol)
-        end for (i, z) in enumerate(zs)
+        cubic_interp(
+                qs1d[:, i], (lrm.growth_factors[i]^2 * pslin.(settings.ks1d) + lrm.growth_factors[i]^4 * ps3d[1, j].(settings.ks1d)) * lrm.velocity_conversions[i]^3
+            )
+            for j in eachindex(settings.models), i in eachindex(lrm.zs)
     ]
 end
 
-# Helper for the oneloop and projection calculations, right now the settings are for high precision (maybe this should be changed again)
-function solve_oneloop_and_project(pslin, D₊s, velocity_conversion, zs; k1dmax = 20, kfilter = 18, reltol = 1.0e-5, initdiv = 20)
-    # Step 1: Define everything we need
-    ks3d = collect(logrange(1.0e-1, 2 * k1dmax, 200))
-    ks1d = collect(logrange(1.0e-1, 2 * k1dmax, 1000))
-    qs1d = ks1d ./ velocity_conversion'
-    models = (SPTδδ, SPTδθ, SPTθθ)
+function _stage_project1d(qs1d, ps3dvel, lrm::LymanRedshiftMapping, settings::LymanOneLoopProjectionSettings)
+    return map(eachindex(lrm.zs)) do i
+        prob = OneDimProjBatchProblem(
+            qs1d[:, i],
+            ps3dvel[:, i];
+            filterscale = settings.kfilter / lrm.velocity_conversions[i],
+            qmax = settings.k1dmax / lrm.velocity_conversions[i],
+        )
+
+        solve(prob; settings.kwargs_1dproj...)
+    end
+end
+
+# Combined 1-loop + projection function
+function solve_oneloop_and_project(pslin, lrm::LymanRedshiftMapping; settings = LymanOneLoopProjectionSettings())
 
     # Step 2: Compute the 1-loop spectrum from the linear power spectrum
-    sol = solve(
-        OneLoopBatchProblem(
-            ks3d, models, pslin;
-            settings = OneLoopIntegration{eltype(ks3d)}(; integrator = HCubatureJL(; initdiv), batchmode = false)
-        );
-        reltol
-    )
-
-    ps3d = sol.u
+    ps3d = _stage_solve3D(pslin, settings)
 
     # Step 3: Convert to velocity units
-    ps3dvel = [
-        cubic_interp(
-                qs1d[:, i],
-                (D₊s[i]^2 * pslin.(ks1d) + D₊s[i]^4 * ps3d[1, j].(ks1d)) * velocity_conversion[i]^3
-            )
-            for j in eachindex(models), (i, z) in enumerate(zs)
-    ]
+    qs1d = settings.ks1d ./ lrm.velocity_conversions'
+    ps3dvel = _stage_to_velocity_at_redshift(pslin, qs1d, ps3d, lrm, settings)
 
-    # Step 4: Project onto the 1D power spectrum
-    return project(ps3dvel, qs1d, velocity_conversion, zs; k1dmax, kfilter, reltol, initdiv)
+    # Step 4: Project to 1D
+    return _stage_project1d(qs1d, ps3dvel, lrm, settings)
 end
 
 """
@@ -245,15 +310,15 @@ Trivial Turing model that just returns the given, precomputed 1D power spectrum 
 """
 @model model_1D𝐏(𝐏s::AbstractVector{<:OneDimProjSolution}) = 𝐏s
 """
-    model_1D𝐏(model_lin𝐏, D₊s, velocity_conversion, zs)
+    model_1D𝐏(model_lin𝐏, lrm::LymanRedshiftMapping, settings::LymanOneLoopProjectionSettings = LymanOneLoopProjectionSettings())
 
 Turing model computing the 1D flux power spectrum from a linear power spectrum model `model_lin𝐏`,
-via one-loop SPT and projection, given growth factors `D₊s`, `velocity_conversion` factors, and redshifts `zs`.
+via one-loop SPT and projection using the settings in `settings`. The velocity-redshift mapping is provided by `lrm`. Returns the sampled 1D power spectrum solutions.
 """
-@model function model_1D𝐏(model_lin𝐏, D₊s, velocity_conversion, zs)
+@model function model_1D𝐏(model_lin𝐏, lrm::LymanRedshiftMapping, settings::LymanOneLoopProjectionSettings = LymanOneLoopProjectionSettings())
     lin𝐏 ~ to_submodel(model_lin𝐏, false)
 
-    return solve_oneloop_and_project(lin𝐏, D₊s, velocity_conversion, zs)
+    return solve_oneloop_and_project(lin𝐏, lrm; settings)
 end
 
 """

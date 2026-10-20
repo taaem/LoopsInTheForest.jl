@@ -24,7 +24,7 @@ using ProgressMeter
 @reexport using SciMLBase
 
 include("Globals.jl")
-export CombinedD, P13, P13μ, P22μ, SPTδδ, SPTδθ, SPTθθ, δδ, δθ, θθ
+export CombinedD, CombinedIRSafeD, P13, P13μ, P22μ, SPTδδ, SPTδθ, SPTθθ, δδ, δθ, θθ
 
 include("OneLoopSPT.jl")
 export OneLoopBatchProblem, OneLoopIntegration, OneLoopProblem, OneLoopSolution

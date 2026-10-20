@@ -33,17 +33,22 @@ struct P22µDiag <: AbstractDiagram end
 """Combined P13 + P22 (angle-dependent, not μ-integrated) diagram for full one-loop calculation."""
 struct CombinedDiag <: AbstractDiagram end
 
+"""IR-Safe Combined P13 + P22 (angle-dependent, not μ-integrated) diagram for full one-loop calculation."""
+struct CombinedIRSafeDiag <: AbstractDiagram end
+
 # Diagram instances
 const P13μ = P13µDiag()
 const P13 = P13Diag()
 const P22μ = P22µDiag()
 const CombinedD = CombinedDiag()
+const CombinedIRSafeD = CombinedIRSafeDiag()
 
 # Pretty printing for diagrams
 Base.show(io::IO, ::P13µDiag) = print(io, "P13μ")
 Base.show(io::IO, ::P13Diag) = print(io, "P13")
 Base.show(io::IO, ::P22µDiag) = print(io, "P22μ")
 Base.show(io::IO, ::CombinedDiag) = print(io, "CombinedDiagram")
+Base.show(io::IO, ::CombinedIRSafeDiag) = print(io, "CombinedIRSafeDiagram")
 
 # ============================================================================ #
 # Correlation Type Hierarchy

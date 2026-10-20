@@ -141,14 +141,16 @@ Tuple of domain bounds: `((lower_bounds, upper_bounds), ...)`.
 Domains are in log10(q) space. When split, returns two domains.
 """
 function integration_domains(
-        k::T, μ_integration::Bool, int::OneLoopIntegration{T}
+        k::T, μ_integration::Bool, int::OneLoopIntegration{T}; μ_pos::Bool = false
     ) where {T <: Real}
     qmin, qmax = int.qrange
+
+    μ_lo = μ_pos ? zero(T) : -one(T)
 
     # Single domain: full q-range in log10-space
     if !int.splitdomains || (k <= qmin || k >= qmax)
         domain = if μ_integration
-            ([log10(qmin), -one(T)], [log10(qmax), one(T)])
+            ([log10(qmin), μ_lo], [log10(qmax), one(T)])
         else
             ([log10(qmin)], [log10(qmax)])
         end
@@ -159,8 +161,8 @@ function integration_domains(
 
         if μ_integration
             return (
-                ([log10(qmin), -one(T)], [log10(k - ϵ), one(T)]),
-                ([log10(k + ϵ), -one(T)], [log10(qmax), one(T)]),
+                ([log10(qmin), μ_lo], [log10(k - ϵ), one(T)]),
+                ([log10(k + ϵ), μ_lo], [log10(qmax), one(T)]),
             )
         else
             return (([log10(qmin)], [log10(k - ϵ)]), ([log10(k + ϵ)], [log10(qmax)]))

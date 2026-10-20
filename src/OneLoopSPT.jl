@@ -514,12 +514,91 @@ for a `CombinedD` diagram (other diagram types dispatch to `_solve_single`).
 function CommonSolve.solve(prob::OneLoopProblem{T}; kwargs...) where {T <: Real}
     if prob.diagram isa CombinedDiag
         return _solve_combined(prob; kwargs...)
+    elseif prob.diagram isa CombinedIRSafeDiag
+        return _solve_combined_irsafe(prob; kwargs...)
     elseif prob.diagram isa P13Diag
         throw(ArgumentError("P13 diagram calculation not yet implemented separately"))
     else
         return _solve_single(prob; kwargs...)
     end
 end
+
+
+"""
+    _solve_combined_irsafe(prob)
+
+Compute combined P13μ + P22μ contribution in an IR safe manner (see arXiv:1304.4946 [astro-ph.CO]).
+
+P1loop = ∫ d^3q [P13(k,q) + P22(k,q) Θ(|k⃗-q⃗| - q) + P22(k,-q) Θ(|k⃗+q⃗| - q)]
+
+In this case the integration is performed from q ∈ [q_min, q_max], μ ∈ [0, 1], since the diagrams kernels are symmetric.
+
+To perform a single integral over μ, we split the μ-domain into two parts:
+1. μ ∈ [0, μm] where both P22(k,q) and P22(k,-q) contribute
+2. μ ∈ [μm, 1] where only P22(k,-q) contributes,
+with `μm = min(1, k/(2q))`, according to the heaviside function argument.
+Therefore the μ argument of the domain is transformed to t ∈ [0, 1] for both parts, with μ = t * μm for the first part and μ = μm + t * (1 - μm) for the second part.
+The respective Jacobians are included in the integrand.
+
+# Arguments
+- `prob::OneLoopProblem`: Problem with `diagram = CombinedIRSafeD`
+
+# Returns
+P13(k) + P22(k)
+"""
+function _solve_combined_irsafe(prob::OneLoopProblem{T}; kwargs...) where {T <: Real}
+    diagrams = (P13μ, P22μ)
+
+    # Compute prefactors for both diagrams
+    pref1 = 2 * diagram_prefactor(diagrams[1], prob.model, prob.k, prob.ps)
+    pref2 = 2 * diagram_prefactor(diagrams[2], prob.model, prob.k, prob.ps)
+
+    # Combined integrand evaluates both diagrams
+    integrand = if prob.settings.batchmode
+        @inline Base.@propagate_inbounds function (res, qt, _)
+            # qt: 2 × N array with [log10(q); t] across columns
+            @inbounds for i in axes(qt, 2)
+                logq, t = qt[1, i], qt[2, i]
+                μm = min(one(T), prob.k / (2 * exp10(logq)))
+                μa = t * μm                                    # μ ∈ [0, μm]: both P22 terms present
+                A = μm * (pref1 * evaluate_kernel(diagrams[1], prob.model, logq, μa, prob.k, prob.ps) + pref2 * (evaluate_kernel(diagrams[2], prob.model, logq, μa, prob.k, prob.ps) + evaluate_kernel(diagrams[2], prob.model, logq, -μa, prob.k, prob.ps)))
+                B = if μm < 1                                  # μ ∈ [μm, 1]: only p22(k,-q) survives
+                    μb = μm + t * (1 - μm)
+                    (1 - μm) * (pref1 * evaluate_kernel(diagrams[1], prob.model, logq, μb, prob.k, prob.ps) + pref2 * evaluate_kernel(diagrams[2], prob.model, logq, -μb, prob.k, prob.ps))
+                else
+                    zero(T)
+                end
+
+                res[1, i] = A + B
+            end
+            return nothing
+        end
+    else
+        @inline function (qt, _)
+            logq, t = qt[1], qt[2]
+            # Find the μ value where the Heaviside function switches off one of the P22 terms
+            μm = min(one(T), prob.k / (2 * exp10(logq)))
+
+            # Integration in region A
+            μa = t * μm                                    # μ ∈ [0, μm]: both P22 terms present
+            A = μm * (pref1 * evaluate_kernel(diagrams[1], prob.model, logq, μa, prob.k, prob.ps) + pref2 * (evaluate_kernel(diagrams[2], prob.model, logq, μa, prob.k, prob.ps) + evaluate_kernel(diagrams[2], prob.model, logq, -μa, prob.k, prob.ps)))
+
+            # Integration in region B
+            B = if μm < 1                                  # μ ∈ [μm, 1]: only p22(k,-q) survives
+                μb = μm + t * (1 - μm)
+                (1 - μm) * (pref1 * evaluate_kernel(diagrams[1], prob.model, logq, μb, prob.k, prob.ps) + pref2 * evaluate_kernel(diagrams[2], prob.model, logq, -μb, prob.k, prob.ps))
+            else
+                zero(T)
+            end
+
+            # Combine
+            return A + B
+        end
+    end
+
+    return _perform_integration(integrand, prob; kwargs...)
+end
+
 
 """
     _solve_combined(prob)
@@ -634,7 +713,7 @@ function _perform_integration(integrand::F, prob::OneLoopProblem{T}; prefactor =
     end
 
     # Get integration domains
-    domains = integration_domains(prob.k, true, prob.settings)
+    domains = integration_domains(prob.k, true, prob.settings; μ_pos = prob.diagram isa CombinedIRSafeDiag)
 
     # Sum contributions from all domains, collecting success of each
     retcode = Ref(SciMLBase.ReturnCode.Success)

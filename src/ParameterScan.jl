@@ -105,12 +105,12 @@ Base.show(io::IO, g::GridScan) = print(io, "GridScan(parameters=$(propertynames(
 Run a grid scan over the parameters specified in `g.parameters` for the given `data` and `model_lin𝐏`. The results are returned as a vector of `ScanPoint` objects,
 where each `ScanPoint` contains the parameter values and the corresponding mode result from profiling the log-likelihood or log-posterior.
 """
-function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; model_1D𝐏_args = (missing, missing), kwargs...) where {NT <: NamedTuple}
+function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; model_1D𝐏_args = (missing,), kwargs...) where {NT <: NamedTuple}
     # Pre-allocate output
     result = similar(g.parameters, ScanPoint{NT})
 
     # one cache slot per grid point, per (redshifts, 1D arguments)
-    key = (data.zs, model_1D𝐏_args)
+    key = model_1D𝐏_args
     store = get!(() -> Array{Any}(missing, size(g.parameters)), g.cache, key)
 
     # Pretty print a progress bar
@@ -120,10 +120,10 @@ function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; model_1D𝐏_arg
     Threads.@threads for (i, p) in collect(enumerate(g.parameters))
         # Populate cache
         if ismissing(store[i])
-            store[i] = model_1D𝐏(model_lin𝐏 | p, model_1D𝐏_args..., data.zs)()
+            store[i] = model_1D𝐏(model_lin𝐏 | p, model_1D𝐏_args...)()
         end
         # Profile the log-likelihood or log-posterior for the current parameter set
-        mode = profile(data, model_lin𝐏, p; 𝐏s1Dcache = store[i], kwargs...)
+        mode = profile(data, model_lin𝐏, p; 𝐏s1Dcache = store[i], model_1D𝐏_args, kwargs...)
         # Store the result in the output array
         result[i] = ScanPoint(p, mode)
         next!(progress)

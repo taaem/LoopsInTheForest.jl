@@ -24,7 +24,7 @@ Base.@kwdef struct LymanOneLoopProjectionSettings{K <: Real, O, NT1, NT2}
     kwargs_1dproj::NT2 = (; reltol = 1.0e-4)
 end
 
-Base.show(io::IO, settings::LymanOneLoopProjectionSettings) = print(io, "LymanOneLoopProjectionSettings(k1dmax=$(settings.k1dmax), kfilter=$(settings.kfilter), ks3d=$(length(settings.ks3d)) points, ks1d=$(length(settings.ks1d)) points, models=$(settings.models), settingsoneloop=$(settings.settingsoneloop), kwargs_1loop=$(settings.kwargs_1loop), kwargs_1dproj=$(settings.kwargs_1dproj))")
+Base.show(io::IO, settings::LymanOneLoopProjectionSettings) = print(io, "LymanOneLoopProjectionSettings(k1dmax=$(settings.k1dmax), kfilter=$(settings.kfilter), ks3d=$(length(settings.ks3d)) points, ks1d=$(length(settings.ks1d)) points, models=$(settings.models), settings_1loop=$(settings.settings_1loop), kwargs_1loop=$(settings.kwargs_1loop), kwargs_1dproj=$(settings.kwargs_1dproj))")
 
 
 """
@@ -264,8 +264,8 @@ end
 function _stage_to_velocity_at_redshift(pslin, qs1d, ps3d, lrm::LymanRedshiftMapping, settings::LymanOneLoopProjectionSettings)
     return [
         cubic_interp(
-                qs1d[:, i], (lrm.growth_factors[i]^2 * pslin.(settings.ks1d) + lrm.growth_factors[i]^4 * ps3d[1, j].(settings.ks1d)) * lrm.velocity_conversions[i]^3
-            )
+            qs1d[:, i], (lrm.growth_factors[i]^2 * pslin.(settings.ks1d) + lrm.growth_factors[i]^4 * ps3d[1, j].(settings.ks1d)) * lrm.velocity_conversions[i]^3
+        )
             for j in eachindex(settings.models), i in eachindex(lrm.zs)
     ]
 end

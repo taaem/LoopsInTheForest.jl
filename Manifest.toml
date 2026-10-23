@@ -2,7 +2,7 @@
 
 julia_version = "1.13.2"
 manifest_format = "2.1"
-project_hash = "e4fa31f1bfffb58b3b36b8ac36597344cebb5c2d"
+project_hash = "8e9211459d1c8b115c6712d650128683bcc1c039"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -1978,7 +1978,7 @@ uuid = "e6f89c97-d47a-5376-807f-9c37f3926c36"
 version = "1.2.0"
 
 [[deps.LoopsInTheForest]]
-deps = ["ArraysOfArrays", "CommonSolve", "ComponentArrays", "CurveFit", "Distributions", "DynamicPPL", "FastInterpolations", "ForwardDiff", "HCubature", "Integrals", "LaTeXStrings", "LinearAlgebra", "OptimizationOptimJL", "ProgressMeter", "Reexport", "Roots", "SciMLBase", "StatsBase", "Turing"]
+deps = ["ArraysOfArrays", "CommonSolve", "ComponentArrays", "CurveFit", "Distributions", "DynamicPPL", "FastInterpolations", "ForwardDiff", "HCubature", "Integrals", "LaTeXStrings", "LinearAlgebra", "OptimizationOptimJL", "ProgressMeter", "Reexport", "Roots", "SciMLBase", "Turing"]
 path = "."
 uuid = "56fd174c-46f1-46dd-9f1b-6bff4023ee98"
 version = "1.0.0-DEV"

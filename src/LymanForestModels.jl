@@ -4,7 +4,7 @@
 Data structure to hold settings for one-loop calculation and projection calculations in Lyman-alpha forest modeling.
 
 # Fields
-- `k1dmax::K`: Maximum wavenumber for 1D projection (default: 20.0)
+- `k1dmax::K`: Maximum wavenumber for 1D projection (default: 40.0)
 - `kfilter::K`: Gaussian filter scale (default: 18.0)
 - `ks3d::Vector{K}`: 3D wavenumber grid, these are the wavenumbers in for which the loops are solved (default: log-spaced from 0.1 to 40.0 with 200 points)
 - `ks1d::Vector{K}`: 1D wavenumber grid, this is just to provide a fine interpolation for the 1D projection (default: log-spaced from 0.1 to 40.0 with 1000 points)
@@ -14,7 +14,7 @@ Data structure to hold settings for one-loop calculation and projection calculat
 - `kwargs_1dproj::NT2`: Keyword arguments for 1D projection (default: `(; reltol = 1.0e-4)`)
 """
 Base.@kwdef struct LymanOneLoopProjectionSettings{K <: Real, O, NT1, NT2}
-    k1dmax::K = 20.0
+    k1dmax::K = 40.0
     kfilter::K = 18.0
     ks3d::Vector{K} = collect(logrange(1.0e-1, 40.0, 200))
     ks1d::Vector{K} = collect(logrange(1.0e-1, 40.0, 1000))

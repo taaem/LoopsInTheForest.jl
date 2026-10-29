@@ -158,6 +158,8 @@ end
 # Kernel Definitions
 # ============================================================================ #
 
+const _1D_PROJ_FACTOR = log(10) / (2π)
+
 """
     evaluate_projection_kernel(model, logq, filterscale, k, ps)
 
@@ -227,7 +229,7 @@ Projected 1D integral value.
 - Integration is performed over `log10(q)` from `log10(k)` to `log10(qmax)`
 - Kernel shape is determined by `prob.model`
 """
-function CommonSolve.solve(prob::OneDimProjProblem; kwargs...)
+function CommonSolve.solve(prob::OneDimProjProblem; integrator = QuadGKJL(), reltol = DEFAULT_ϵ_REL, abstol = DEFAULT_ϵ_ABS)
     # Integration parameters
     domain = (log10(prob.k), log10(prob.qmax))
 
@@ -239,12 +241,7 @@ function CommonSolve.solve(prob::OneDimProjProblem; kwargs...)
         prob,
     )
 
-    # Allow overriding integrator and tolerances via kwargs
-    integrator = get(kwargs, :integrator, QuadGKJL())
-    reltol = get(kwargs, :reltol, DEFAULT_ϵ_REL)
-    abstol = get(kwargs, :abstol, DEFAULT_ϵ_ABS)
-
-    return solve(int_prob, integrator; reltol = reltol, abstol = abstol).u
+    return _1D_PROJ_FACTOR * solve(int_prob, integrator; reltol = reltol, abstol = abstol).u
 end
 
 """

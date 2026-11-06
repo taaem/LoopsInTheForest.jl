@@ -6,6 +6,7 @@ Depth = 2:3
 ```
 
 ## List of Functions
+
 ```@index
 ```
 
@@ -14,6 +15,7 @@ CurrentModule = LoopsInTheForest
 ```
 
 ## 1-Loop SPT Calculations
+
 ```@docs
 OneLoopIntegration
 OneLoopProblem
@@ -29,6 +31,7 @@ solve(::OneLoopBatchProblem{T}) where {T}
 ```
 
 ## 1D Projection of 3D Power Spectrum
+
 ```@docs
 OneDimProjProblem
 OneDimProjBatchProblem
@@ -38,6 +41,7 @@ solve(::OneDimProjBatchProblem)
 ```
 
 ## EFT and Contaminants of the 1D Flux Power Spectrum
+
 ```@docs
 LymanBiasParameters
 MetalContaminants
@@ -47,6 +51,7 @@ flux𝐏
 ```
 
 ## Probabilistic Models and More
+
 ```@docs
 LymanOneLoopProjectionSettings
 LymanRedshiftMapping
@@ -65,6 +70,7 @@ model_flux𝐏
 ```
 
 ## WDM Constraints
+
 ```@docs
 HalfModeConstraint
 δAConstraint
@@ -73,6 +79,7 @@ constraint
 ```
 
 ## Scanning Utilities
+
 ```@docs
 ScanPoint
 LymanWDMExclusion
@@ -83,12 +90,14 @@ extract
 ```
 
 ## Various Other Things
+
 ```@docs
 LogLogInterpolation
+fishermatrix
 AbstractFisher
 HessianFisher
 GaussNewtonFisher
-fishermatrix
+gaussian_forward
 latex
 lin𝐏_σ²
 lin𝐏_σ²d

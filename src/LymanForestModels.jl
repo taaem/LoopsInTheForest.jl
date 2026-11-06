@@ -339,6 +339,8 @@ generate_model_params(input::LymanFluxInput) = merge(generate_model_params(input
 flux𝐏(qs, zs, F̄s, m::LymanFluxInput) = flux𝐏(qs, zs, F̄s, m.𝐏s, m.bias, m.metals, m.hcds)
 flux𝐏(data::LymanDataModel, m::LymanFluxInput; qs = data.qs) = flux𝐏(qs, data.zs, data.F̄s, m)
 
+predict(data::LymanDataModel, m::LymanFluxInput) = vecflattened(flux𝐏(data, m))
+
 """
     model_flux𝐏(data::LymanDataModel, y, model_𝐏, model_bias, model_metals, model_hcds)
 
@@ -354,9 +356,7 @@ Returns the sampled `LymanFluxInput`.
 
     m = LymanFluxInput(𝐏s, bias, metals, hcds)
 
-    flux = flux𝐏(data, m)
-
-    y ~ MvNormalFast(vecflattened(flux), data.Σ)
+    y ~ MvNormalFast(predict(data, m), data.Σ)
 
     return m
 end

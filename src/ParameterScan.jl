@@ -4,26 +4,30 @@
 Run a profile likelihood scan for the given `params` of the linear power spectrum model `model_lin𝐏` and the data `data`.
 The `fixed_params` argument allows you to fix certain parameters during the optimization, while `initial_params` provides initial guesses for the optimization.
 The `estimator` and `solver` arguments specify the optimization method and solver to use. The `prior` argument allows you to specify a prior distribution for the parameters.
-The `Ps1Dcache` argument can be used to provide a cached 1D power spectrum for efficiency.
+The `Ps1D` argument can be used to provide a precomputed 1D power spectrum for efficiency.
 The `model_1D𝐏_args` argument needs to be used to pass additional arguments to the 1D power spectrum model such as `LymanRedshiftMapping`. Additional keyword arguments can be passed to the optimization routine, such as `maxiters`.
 """
 function profile(
         data::LymanDataModel, model_lin𝐏, params; fixed_params::NamedTuple = (;),
         initial_params::NamedTuple = (;), estimator = MAP(), solver = LBFGS(),
-        prior = default_prior(), model_1D𝐏_args, 𝐏s1Dcache = missing,
+        prior = default_prior(), model_1D𝐏_args, 𝐏s1D = missing,
         kwargs...
     )
     # Compute the projected 1D power spectrum at 1-loop order for the given linear power spectrum parameters
-    𝐏s1D = ismissing(𝐏s1Dcache) ? model_1D𝐏(model_lin𝐏 | params, model_1D𝐏_args...)() : 𝐏s1Dcache
+    if ismissing(𝐏s1D)
+        𝐏s1D = model_1D𝐏(model_lin𝐏 | params, model_1D𝐏_args...)()
+    end
 
     # Construct the full model with the computed 1D power spectrum and the specified prior, while fixing any parameters specified in `fixed_params`
-    m = model_flux𝐏(
-        data;
-        model_1D𝐏 = model_1D𝐏(𝐏s1D),
-        model_bias = model_bias(prior),
-        model_metals = model_metals(prior),
-        model_hcds = model_hcds(prior)
-    ) | fixed_params
+    m = fix(
+        model_flux𝐏(
+            data;
+            model_1D𝐏 = model_1D𝐏(𝐏s1D),
+            model_bias = model_bias(prior),
+            model_metals = model_metals(prior),
+            model_hcds = model_hcds(prior)
+        ), fixed_params
+    )
 
     # Run optimizer
     mode = Turing.Optimisation.estimate_mode(
@@ -92,10 +96,11 @@ Call as `(g::GridScan)(data::LymanDataModel, model_lin𝐏; kwargs...)` to run t
 """
 struct GridScan{NT <: NamedTuple, N} <: ScanType
     parameters::Array{NT, N}
-    cache::Dict{Any, Array{Any, N}}
+    cache::Dict{Any, Dict{Any, Any}}
+    lock::ReentrantLock
 end
 
-GridScan(parameters::Array{NT, N}) where {NT, N} = GridScan(parameters, Dict{Any, Array{Any, N}}())
+GridScan(parameters::Array{NT, N}) where {NT, N} = GridScan(parameters, Dict{Any, Dict{Any, Any}}(), ReentrantLock())
 
 Base.show(io::IO, g::GridScan) = print(io, "GridScan(parameters=$(propertynames(first(g.parameters))), cachesize=$(length(g.cache)))")
 
@@ -105,25 +110,38 @@ Base.show(io::IO, g::GridScan) = print(io, "GridScan(parameters=$(propertynames(
 Run a grid scan over the parameters specified in `g.parameters` for the given `data` and `model_lin𝐏`. The results are returned as a vector of `ScanPoint` objects,
 where each `ScanPoint` contains the parameter values and the corresponding mode result from profiling the log-likelihood or log-posterior.
 """
-function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; model_1D𝐏_args = (missing,), kwargs...) where {NT <: NamedTuple}
+function (g::GridScan{NT})(data::LymanDataModel, model_lin𝐏; extra_vars = (;), model_1D𝐏_args = (missing,), kwargs...) where {NT <: NamedTuple}
     # Pre-allocate output
     result = similar(g.parameters, ScanPoint{NT})
 
     # one cache slot per grid point, per (redshifts, 1D arguments)
-    key = model_1D𝐏_args
-    store = get!(() -> Array{Any}(missing, size(g.parameters)), g.cache, key)
+    store = lock(g.lock) do
+        get!(() -> Dict{Any, Any}(), g.cache, model_1D𝐏_args)
+    end
+
+    m = model_lin𝐏 | extra_vars
 
     # Pretty print a progress bar
-    progress = Progress(length(g.parameters), 0.0, "Running grid scan over $(propertynames(first(g.parameters)))...")
+    progress = Progress(length(g.parameters); desc = "Running grid scan over $(propertynames(first(g.parameters)))...")
     update!(progress, 0) # Needed to make the progressbar show up immeaditely
 
     Threads.@threads for (i, p) in collect(enumerate(g.parameters))
-        # Populate cache
-        if ismissing(store[i])
-            store[i] = model_1D𝐏(model_lin𝐏 | p, model_1D𝐏_args...)()
+        # Get cached value
+        key = merge(extra_vars, p)
+        𝐏s1D = lock(g.lock) do
+            get(store, key, missing)
         end
+
+        # Populate cache if missing
+        if ismissing(𝐏s1D)
+            𝐏s1D = model_1D𝐏(m | p, model_1D𝐏_args...)()
+            lock(g.lock) do
+                store[key] = 𝐏s1D
+            end
+        end
+
         # Profile the log-likelihood or log-posterior for the current parameter set
-        mode = profile(data, model_lin𝐏, p; 𝐏s1Dcache = store[i], model_1D𝐏_args, kwargs...)
+        mode = profile(data, model_lin𝐏, p; 𝐏s1D = 𝐏s1D, model_1D𝐏_args, kwargs...)
         # Store the result in the output array
         result[i] = ScanPoint(p, mode)
         next!(progress)

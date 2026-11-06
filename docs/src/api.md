@@ -85,6 +85,9 @@ extract
 ## Various Other Things
 ```@docs
 LogLogInterpolation
+AbstractFisher
+HessianFisher
+GaussNewtonFisher
 fishermatrix
 latex
 lin𝐏_σ²

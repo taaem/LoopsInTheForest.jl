@@ -159,31 +159,87 @@ function MvNormalFast(μ::AbstractVector{<:Real}, Σ::AbstractMatrix{<:Real})
 end
 
 """
-    fishermatrix(model::DynamicPPL.Model, params::NamedTuple; hessian = ForwardDiff.hessian)
+    AbstractFisher
 
-Compute the Fisher Information Matrix (FIM) for a given Turing model and a `NamedTuple` of parameters.
-The FIM is the negative Hessian of the log-likelihood, evaluated at `params`. A different
-autodiff backend can be used via the `hessian` keyword argument.
+Abstract supertype for the algorithms used by [`fishermatrix`](@ref) to compute the Fisher information
+matrix. The available methods are [`GaussNewtonFisher`](@ref) (default) and [`HessianFisher`](@ref).
+"""
+abstract type AbstractFisher end
+
+"""
+    HessianFisher(; hessian = ForwardDiff.hessian)
+
+Observed information: negative Hessian of the log-likelihood at the data stored in the model.
+Equals the Fisher matrix only for noiseless (Asimov) data generated at the evaluation point.
+"""
+@kwdef struct HessianFisher{H} <: AbstractFisher
+    hessian::H = ForwardDiff.hessian
+end
+
+"""
+    GaussNewtonFisher(; jacobian = ForwardDiff.jacobian)
+
+Gauss-Newton / expected Fisher `Jᵀ Σ⁻¹ J` for a Gaussian likelihood with fixed covariance `Σ`, where `J` is the
+Jacobian of the model mean. Needs only first derivatives and does not depend on the data realization.
+The mean and `Σ` are obtained from the model via [`gaussian_forward`](@ref).
+"""
+@kwdef struct GaussNewtonFisher{J} <: AbstractFisher
+    jacobian::J = ForwardDiff.jacobian
+end
+
+"""
+    fishermatrix(model::DynamicPPL.Model, params::NamedTuple; method::AbstractFisher = GaussNewtonFisher())
+
+Compute the Fisher information matrix of the Turing `model` at the parameters `params`, using the algorithm
+given by `method`. Only the likelihood contributes, priors must be added separately.
 
 Returns a `ComponentMatrix` indexed by the parameter names in `params`.
 """
-function fishermatrix(model::M, params::NamedTuple; hessian = ForwardDiff.hessian) where {M <: DynamicPPL.Model}
+function fishermatrix(model::M, params::NamedTuple; method::AbstractFisher = GaussNewtonFisher()) where {M <: DynamicPPL.Model}
     # Convert NamedTuple parameters to a flat vector for ForwardDiff
-    params_vec = ComponentVector(params)
-    axes = first(ComponentArrays.getaxes(params_vec))
-
-    # Convert the flat representation back to the NamedTuple for the Turing model evaluation
-    f_loglik(θ) = loglikelihood(model, NamedTuple(θ))
+    θ₀ = ComponentVector(params)
+    ax = first(ComponentArrays.getaxes(θ₀))
 
     # Compute the Fisher Information Matrix using the negative Hessian of the log-likelihood
-    F = -hessian(f_loglik, params_vec)
+    F = _fisher(method, model, θ₀)
 
     # Wrap the matrix in a ComponentMatrix to retain the parameter names
-    FIM = ComponentMatrix(F, axes, axes)
+    FIM = ComponentMatrix(Symmetric(F), ax, ax)
 
     return FIM
 end
 
+# Observed information: negative Hessian of the log-likelihood at the data in the model
+_fisher(m::HessianFisher, model, θ₀) = -m.hessian(θ -> loglikelihood(model, NamedTuple(θ)), θ₀)
+
+# Expected Fisher: F = Jᵀ Σ⁻¹ J, with J the Jacobian of the model mean
+function _fisher(m::GaussNewtonFisher, model, θ₀)
+    μ, Σ = gaussian_forward(model)
+    J = m.jacobian(μ, θ₀)
+    return J' * (Σ \ J)
+end
+
+"""
+    gaussian_forward(model::DynamicPPL.Model) -> (μ, Σ)
+
+Extract the Gaussian likelihood used by [`GaussNewtonFisher`](@ref): the mean function `μ(θ)` (returning a
+`Vector`) and the parameter-independent covariance `Σ`. Dispatches on the model's `data` argument via
+`gaussian_forward(model, data)`; extend that method for new data types.
+"""
+function gaussian_forward(model::M) where {M <: DynamicPPL.Model}
+    hasproperty(model.args, :data) ||
+        throw(ArgumentError("Model has no `data` argument; define `gaussian_forward(model)` or use `method = HessianFisher()`."))
+    return gaussian_forward(model, model.args.data)
+end
+
+gaussian_forward(model, data) =
+    throw(ArgumentError("No `gaussian_forward(model, ::$(typeof(data)))` method; define one or use `method = HessianFisher()`."))
+
+# LymanDataModel: mean from `predict` on the latent state returned by the model, covariance `data.Σ`
+function gaussian_forward(model::M, data::LymanDataModel) where {M <: DynamicPPL.Model}
+    μ(θ) = collect(predict(data, DynamicPPL.returned(model, NamedTuple(θ))))
+    return μ, data.Σ
+end
 
 """
     latex(s::Symbol)

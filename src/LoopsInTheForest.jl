@@ -9,6 +9,7 @@ using FastInterpolations
 using ForwardDiff
 using HCubature
 using Integrals
+using LinearAlgebra
 using SciMLBase
 using Reexport
 using Roots
@@ -33,10 +34,6 @@ export OneLoopBatchProblem, OneLoopIntegration, OneLoopProblem, OneLoopSolution
 include("OneDimProjection.jl")
 export OneDimProjBatchProblem, OneDimProjProblem, OneDimProjSolution
 
-# Utility functions: variance, rescaling, domains
-include("Utilities.jl")
-export fishermatrix, latex, lin𝐏_σ², lin𝐏_σ²d
-
 # Interpolation of batch solutions
 include("Interpolation.jl")
 export LogLogInterpolation
@@ -59,5 +56,9 @@ export HalfModeConstraint, LymanWDMConstraintType, LymanWDMExclusion, calibrate,
 # Scanning of parameter space
 include("ParameterScan.jl")
 export GridScan, LineScan, ScanPoint, WDMConstraintGridScan, extract
+
+# Utility functions: variance, rescaling, domains
+include("Utilities.jl")
+export AbstractFisher, HessianFisher, GaussNewtonFisher, fishermatrix, latex, lin𝐏_σ², lin𝐏_σ²d
 
 end # module LoopsInTheForest

@@ -16,12 +16,12 @@ Data structure to hold settings for one-loop calculation and projection calculat
 Base.@kwdef struct LymanOneLoopProjectionSettings{K <: Real, O, NT1, NT2}
     k1dmax::K = 40.0
     kfilter::K = 18.0
-    ks3d::Vector{K} = collect(logrange(1.0e-1, 40.0, 200))
-    ks1d::Vector{K} = collect(logrange(1.0e-1, 40.0, 1000))
+    ks3d::Vector{K} = collect(logrange(1.0e-1, 40.0, 100))
+    ks1d::Vector{K} = collect(logrange(1.0e-1, 40.0, 300))
     models = (SPTδδ, SPTδθ, SPTθθ)
     settings_1loop::O = OneLoopIntegration{Float64}()
-    kwargs_1loop::NT1 = (; reltol = 1.0e-5)
-    kwargs_1dproj::NT2 = (; reltol = 1.0e-4)
+    kwargs_1loop::NT1 = (; reltol = 1.0e-4)
+    kwargs_1dproj::NT2 = (; reltol = 1.0e-8)
 end
 
 Base.show(io::IO, settings::LymanOneLoopProjectionSettings) = print(io, "LymanOneLoopProjectionSettings(k1dmax=$(settings.k1dmax), kfilter=$(settings.kfilter), ks3d=$(length(settings.ks3d)) points, ks1d=$(length(settings.ks1d)) points, models=$(settings.models), settings_1loop=$(settings.settings_1loop), kwargs_1loop=$(settings.kwargs_1loop), kwargs_1dproj=$(settings.kwargs_1dproj))")

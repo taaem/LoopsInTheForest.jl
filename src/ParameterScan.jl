@@ -193,14 +193,16 @@ function score_sqrtΔχ²(lp::Real, lp_ref::Real; offset = 0.0)
 end
 
 """
-    (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; find_zero_args = (;), kwargs...) where {NT <: NamedTuple}
+    (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; find_zero_args = (;), nonfinite_score = 1.0e3, kwargs...) where {NT <: NamedTuple}
 
 Run a line scan over the parameters specified in `l.parameters` for the given `data` and `model_lin𝐏`. The results are returned as a vector of `ScanPoint` objects,
 where each `ScanPoint` contains the parameter values and the corresponding mode result from profiling the log-likelihood or log-posterior.
 The `find_zero_args` keyword argument allows you to pass additional arguments to the root-finding method used to find the threshold crossing.
+To stabilize the line search, the `nonfinite_score` keyword argument can be used to specify a score value to return when the score is non-finite or exceeds this value.
+This can help avoid issues with non-finite scores during the scan for extreme parameter values.
 Additional keyword arguments can be passed to the profiling routine, see [`profile`](@ref).
 """
-function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; find_zero_args = (;), kwargs...) where {NT <: NamedTuple}
+function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; find_zero_args = (;), nonfinite_score = 1.0e3, kwargs...) where {NT <: NamedTuple}
     # Extract names of parameters, first is line name and second is profiled name
     props = propertynames(first(l.parameters))
 
@@ -214,8 +216,15 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
     result = Vector{Any}(undef, length(l.parameters))
 
     # Pretty print a progress bar
-    progress = ProgressMeter.Progress(length(l.parameters), 0.0, "Running line scan over $(props[2]) for each $(props[1])...")
+    progress = Progress(length(l.parameters); desc = "Running line scan over $(props[2]) for each $(props[1])...")
     update!(progress, 0) # Needed to make the progressbar show up immeaditely
+
+    # Construct a guarded score such that the root finder can't fail because the optimizer failed for extreme parameter values
+    safescore(mode, mode_ref, at) = let s = l.score(mode, mode_ref)
+        isfinite(s) && s <= nonfinite_score && return s
+        isfinite(s) || @warn "Non-finite score at $at (lp = $(mode.lp)), treating as excluded" maxlog = 20
+        return nonfinite_score
+    end
 
     Threads.@threads for (i, p) in collect(enumerate(l.parameters))
         # The slice we are computing right now
@@ -228,7 +237,7 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
         mode_beginning = profile(data, model_lin𝐏, NamedTuple(zip(props, [slice, beginning])); kwargs...)
         mode_ending = profile(data, model_lin𝐏, NamedTuple(zip(props, [slice, ending])); kwargs...)
 
-        if l.score(mode_ending, mode_beginning) < 0
+        if safescore(mode_ending, mode_beginning, (slice, ending)) < 0
             @debug "Threshold not crossed for $p, returning the endpoint"
             result[i] = ScanPoint(NamedTuple(zip(props, [slice, ending])), mode_ending)
             next!(progress)
@@ -237,7 +246,7 @@ function (l::LineScan{NT})(data::Union{LymanDataModel, Nothing}, model_lin𝐏; 
 
         # Find the crossing point where the score crosses zero using the specified root-finding method
         crossing = find_zero(
-            x -> l.score(profile(data, model_lin𝐏, NamedTuple(zip(props, [slice, x])); kwargs...), mode_beginning),
+            x -> safescore(profile(data, model_lin𝐏, NamedTuple(zip(props, [slice, x])); kwargs...), mode_beginning, (slice, x)),
             range, l.method; find_zero_args...
         )
         # Profile the log-likelihood or log-posterior at the crossing point
@@ -304,7 +313,7 @@ function (g::WDMConstraintGridScan{NT})(model_T²; kwargs...) where {NT}
     result = similar(g.parameters, ExclusionPoint{NT})
 
     # Pretty print a progress bar
-    progress = Progress(length(g.parameters), 0.0, "Running WDM constraints grid scan over $(propertynames(first(g.parameters)))...")
+    progress = Progress(length(g.parameters); desc = "Running WDM constraints grid scan over $(propertynames(first(g.parameters)))...")
     update!(progress, 0) # Needed to make the progressbar show up immeaditely
 
     Threads.@threads for (i, p) in collect(enumerate(g.parameters))

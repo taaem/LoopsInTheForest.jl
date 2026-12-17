@@ -18,9 +18,18 @@ _Easily compute the 1D Lyman-α flux power spectrum at 1-loop in SPT._
     This has only been tested for Julia ≥ 1.13.
   
 ## Citation
-If you use this package in your research, please cite:
+If you use this package in your research, please cite [Klocke:2026euo](@citet):
 ```bibtex
-TODO
+@article{Klocke:2026euo,
+    author = "Klocke, Tim-Leon and Bringmann, Torsten and Garny, Mathias",
+    title = "{What would it take to robustly identify deviations from cold dark matter in the Lyman-$\alpha$ forest?}",
+    eprint = "2612.02564",
+    archivePrefix = "arXiv",
+    primaryClass = "astro-ph.CO",
+    reportNumber = "TUM-HEP-1623/26",
+    month = "12",
+    year = "2026"
+}
 ```
 
 ## License

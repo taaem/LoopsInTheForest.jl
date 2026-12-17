@@ -11,10 +11,15 @@ repository-code: "https://codeberg.org/taaem/LoopsInTheForest.jl"
 url: "https://klocke.science/projects/LoopsInTheForest.jl/"
 license: MIT
 preferred-citation:
-  type: article
-  title: "TODO: companion paper title"
+  type: generic
+  title: What would it take to robustly identify deviations from cold dark matter in the Lyman-α forest?
   authors:
-    - family-names: "Klocke"
-      given-names: "Tim-Leon"
-      email: "t.l.klocke@fys.uio.no"
-  # TODO: fill in journal, year, volume, doi, and any co-authors once the paper is published.
+    - family-names: Klocke
+      given-names: Tim-Leon
+    - family-names: Bringmann
+      given-names: Torsten
+    - family-names: Garny
+      given-names: Mathias
+  year: 2026
+  url: https://arxiv.org/abs/2612.02564
+  bibcode: Klocke:2026euo

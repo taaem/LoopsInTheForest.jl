@@ -18,7 +18,7 @@ _Easily compute the 1D Lyman-α flux power spectrum at 1-loop in SPT._
     This has only been tested for Julia ≥ 1.13.
   
 ## Citation
-If you use this package in your research, please cite [Klocke:2026euo](@citet):
+If you use this package in your research, please cite:
 ```bibtex
 @article{Klocke:2026euo,
     author = "Klocke, Tim-Leon and Bringmann, Torsten and Garny, Mathias",
